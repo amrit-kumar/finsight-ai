@@ -1,0 +1,64 @@
+# Java / Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+!maven-wrapper.jar
+*.log
+hs_err_pid*
+replay_pid*
+
+# IDE
+.idea/
+*.iml
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+nbproject/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local config & secrets
+.env
+.env.local
+*.local.properties
+application-local-secrets.yml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Data & models (synthetic, regenerate with scripts)
+data/*.csv
+data/*.parquet
+models/*.pkl
+models/*.joblib
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+npm-debug.log*
+yarn-error.log*
+.nx/
+coverage/
+
+# Infra local state
+*.tfstate
+*.tfstate.*
+.terraform/
+.opentofu/
+kubeconfig
+*.kubeconfig

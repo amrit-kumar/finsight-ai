@@ -1,0 +1,290 @@
+# FinSight AI
+
+Intelligent financial risk and investigation platform — ML risk scoring, RAG-grounded evidence and a
+tool-calling agent that produces an explanation a fraud analyst can act on.
+
+Not a chatbot.
+
+> **Status: scaffold only.** No features implemented yet. See [Feature matrix](#feature-matrix) for
+> real status and [What's been built](#whats-been-built) for the changelog.
+
+---
+
+## Problem
+
+A fraud model outputs `risk = 0.87`. That number, alone, tells an analyst nothing they can act on:
+
+- **Why** is this transaction suspicious? Which signals drove the score?
+- **What policy applies** to this merchant category, amount band and jurisdiction?
+- **What historical behaviour** of this customer is relevant — is this normal for them?
+- **What similar cases** were investigated before, and how were they resolved?
+- **What should happen next** — release, hold, escalate, request documents?
+
+Analysts answer these by hand today, opening five systems per case. The gap is not model accuracy; it
+is that the evidence needed to justify a decision is scattered and unlinked.
+
+## Purpose
+
+Combine a classical ML risk score with retrieved evidence and an agent that can look things up:
+
+```
+ML risk score + transaction history + RAG knowledge
+    + fraud policies + GenAI agent + human review
+        → explainable investigation workflow
+```
+
+Every generated explanation is **grounded in retrieved evidence** and evaluated for faithfulness. A
+human approves, rejects or escalates, and that decision feeds back into evaluation. The agent never
+decides alone.
+
+## Skills demonstrated
+
+Classical ML (feature engineering, training, honest evaluation) · FastAPI model serving · streaming
+scoring over Kafka · embeddings and vector search · RAG pipelines · LangGraph agents · tool calling ·
+MCP · AI guardrails (prompt injection, PII) · GenAI evaluation · human-in-the-loop workflows · cost
+and latency telemetry · optional Amazon Bedrock and AgentCore.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TB
+    Stream[Transaction stream<br/>Kafka] --> Feat[Feature pipeline<br/>velocity · geo deviation · amount · device]
+    Feat --> Model[Fraud model<br/>scikit-learn / XGBoost]
+    Model --> Score[Risk score]
+    Score --> Cases{Above threshold?}
+    Cases -->|yes| Case[Investigation case created]
+
+    subgraph evidence["Evidence layer"]
+        Tx[(Transactions)]
+        Pol[(Fraud policies)]
+        Hist[(Customer history)]
+        Prior[(Prior cases)]
+    end
+
+    Case --> RAG[RAG retrieval<br/>Qdrant vector search]
+    evidence --> RAG
+    RAG --> Agent[LangGraph agent<br/>tool calling]
+    Agent -->|tools| Tools[transaction lookup · customer lookup · risk lookup · policy search]
+    Tools --> evidence
+    Agent --> Guard[Guardrails<br/>injection · PII · unsafe output]
+    Guard --> Expl[Analyst explanation<br/>+ recommended action]
+    Expl --> Human[Human review<br/>approve / reject / escalate]
+    Human --> Eval[(Feedback + evaluation store)]
+
+    Agent -.-> LLM{{LLMProvider}}
+    LLM --> Ollama[OllamaProvider — DEFAULT]
+    LLM -.optional.-> Bedrock[BedrockProvider]
+```
+
+**The provider boundary is the point.** `LLM_PROVIDER=ollama` must be enough to run the complete demo
+offline. Bedrock and AgentCore are optional evidence of cloud capability, never a prerequisite — and
+never something that runs up a bill by accident.
+
+---
+
+## Technology & rationale
+
+| Technology | Why it is here |
+|---|---|
+| Python 3.12 | The correct language for the ML and agent work; the deliberate exception to the portfolio's Java baseline |
+| FastAPI + Pydantic | Typed request/response contracts and generated OpenAPI for the inference and agent endpoints |
+| scikit-learn (XGBoost optional) | Well-understood baselines; the point is honest evaluation, not exotic models |
+| pandas | Feature engineering over synthetic transaction history |
+| Kafka 4.2 | Consumes the transaction stream FinCore produces — the two projects join here |
+| PostgreSQL | Cases, decisions, feedback, evaluation runs |
+| Qdrant 1.19 | Vector search for policies and prior cases — replaces Pinecone, Apache-2.0, runs locally |
+| Ollama | Local LLM inference — replaces Bedrock for the default path, MIT-licensed |
+| LangGraph | Explicit agent graph with inspectable state, rather than an opaque loop |
+| MCP Python SDK | Exposes the investigation tools over MCP so other clients can call them |
+| Amazon Bedrock | **Optional** provider — consumption-priced, never required |
+| Amazon AgentCore | **Optional** agent runtime experiment — never required |
+
+**Cost guard:** Bedrock and AgentCore are consumption-priced. No code path reaches them unless
+`LLM_PROVIDER=bedrock` is set explicitly. There is no default that spends money.
+
+---
+
+## Feature matrix
+
+| ID | Feature | Status | Evidence |
+|---|---|---|---|
+| AI-01 | Synthetic financial dataset — realistic payment history | ⏳ planned | |
+| AI-02 | Feature engineering pipeline — velocity, geo, amount, device | ⏳ planned | |
+| AI-03 | Fraud ML baseline — first classification model | ⏳ planned | |
+| AI-04 | Model evaluation — precision, recall, ROC-AUC, PR-AUC, confusion matrix | ⏳ planned | |
+| AI-05 | Model serving — FastAPI inference endpoint | ⏳ planned | |
+| AI-06 | Streaming scoring — consume transactions, score in flight | ⏳ planned | |
+| AI-07 | Investigation cases — auto-create above threshold | ⏳ planned | |
+| AI-08 | Knowledge ingestion — policies, runbooks, documents | ⏳ planned | |
+| AI-09 | Embeddings + vector search — semantic retrieval | ⏳ planned | |
+| AI-10 | RAG pipeline — retrieve evidence before generation | ⏳ planned | |
+| AI-11 | Explain transaction — natural-language score explanation | ⏳ planned | |
+| AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
+| AI-13 | Tool calling — transaction / customer / risk lookup | ⏳ planned | |
+| AI-14 | MCP integration — expose investigation tools | ⏳ planned | |
+| AI-15 | Human review — approve / reject / escalate | ⏳ planned | |
+| AI-16 | Guardrails — prompt injection, PII, unsafe output | ⏳ planned | |
+| AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | ⏳ planned | |
+| AI-18 | Feedback loop — analyst decisions captured for evaluation | ⏳ planned | |
+| AI-19 | Cost / latency telemetry — tokens, model latency, request cost | ⏳ planned | |
+| AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
+| AI-21 | AgentCore deployment — agent runtime, identity, observability (optional) | ⏳ planned | |
+| AI-22 | Model / version comparison — prompts, models, evaluations | ⏳ planned | |
+
+Legend: ⏳ planned · 🚧 in progress · ✅ done
+
+---
+
+## Build plan
+
+### M1 — Data & model (AI-01 … AI-05)
+
+Synthetic transaction generator producing labelled fraud with realistic class imbalance — **synthetic
+only, never real customer data**. Feature pipeline computing velocity (count and value over rolling
+windows), location deviation from the customer's usual geography, amount deviation from their own
+history, and device risk. A baseline classifier, evaluated with precision/recall/ROC-AUC/PR-AUC and a
+confusion matrix — **numbers reported exactly as measured**, PR-AUC given priority because the classes
+are imbalanced and accuracy would be misleading. FastAPI `/score` endpoint serving the persisted model.
+*Verify*: generate the dataset, train, print the real metrics, POST a transaction and read the score.
+
+### M2 — Streaming & cases (AI-06 … AI-07)
+
+Kafka consumer scoring transactions as they arrive from FinCore's `PaymentCreated` topic. Cases opened
+automatically above a configurable threshold, with the score and contributing features attached so the
+analyst sees why the case exists.
+
+### M3 — Knowledge & RAG (AI-08 … AI-11)
+
+Ingest fraud policies and runbooks, chunk and embed them into Qdrant. Retrieval returns evidence with
+citations. The explanation endpoint generates a natural-language account of the score **from retrieved
+evidence only** — if retrieval returns nothing relevant, it says so rather than inventing a rationale.
+
+### M4 — Agent (AI-12 … AI-15)
+
+LangGraph agent with explicit state and tool calls: transaction lookup, customer lookup, risk lookup,
+policy search. Tools exposed over MCP so other clients can drive the same investigation. Human review
+step — approve, reject or escalate — recorded with the analyst's reasoning.
+
+### M5 — Safety & evaluation (AI-16 … AI-19)
+
+Prompt-injection defences on every retrieved document (retrieved content is data, never instructions),
+PII redaction before generation, unsafe-output filtering. Evaluation harness scoring faithfulness,
+relevancy and groundedness on a fixed question set. Analyst feedback captured as evaluation labels.
+Token, latency and cost telemetry per request.
+
+### M6 — Optional cloud (AI-20 … AI-22)
+
+Bedrock provider behind the existing `LLMProvider` interface, AgentCore runtime experiment, and a
+comparison harness that runs the same evaluation set across prompts and models. All three gated behind
+explicit configuration; the local path never touches them.
+
+---
+
+## Repository layout
+
+```
+finsight-ai/
+├── services/
+│   ├── ml/            feature pipeline, training, evaluation
+│   ├── api/           FastAPI inference + case API
+│   └── agent/         LangGraph agent, tools, MCP server
+├── ui/                Angular 22 analyst investigation console
+├── data/              synthetic datasets (generated, gitignored)
+├── notebooks/         exploration
+├── evaluation/        eval sets, results, comparison reports
+├── infra/
+│   ├── docker/        compose: kafka, postgres, qdrant
+│   └── qdrant/        collection config
+├── postman/           collection + local environment
+├── docs/
+│   ├── adr/  diagrams/
+│   └── screenshots/   api · ui · architecture · ml · ai · security
+├── scripts/
+└── .github/workflows/
+```
+
+## Local setup
+
+**Prerequisites** — Python 3.12, Docker Desktop, Node 22+ (UI only), Ollama installed on the host
+(CPU is fine; generation is slower without a GPU).
+
+Exact commands land with AI-01. The shape will be:
+
+```bash
+docker compose --profile ai up -d
+```
+
+```bash
+ollama pull llama3.1
+```
+
+| Surface | URL |
+|---|---|
+| Inference / case API | http://localhost:8000 |
+| OpenAPI | http://localhost:8000/docs |
+| Qdrant dashboard | http://localhost:6333/dashboard |
+| Analyst console | http://localhost:4200 |
+
+Environment: `LLM_PROVIDER=ollama` is the default and runs everything offline.
+
+## Demo credentials
+
+**Synthetic only.**
+
+```
+analyst@example.local
+reviewer@example.local
+```
+
+All transaction and customer data is generated. No real financial data enters this repository, ever.
+
+## API documentation & Postman
+
+FastAPI generates OpenAPI at `/docs`. Postman collection organised by capability:
+
+```
+FinSight AI
+├── 00 - Health          ├── 03 - Cases         ├── 06 - Review
+├── 01 - Scoring         ├── 04 - Knowledge     └── 99 - End-to-End Demo
+├── 02 - Explanation     ├── 05 - Agent
+```
+
+## Verification approach
+
+**Automated tests are deferred** — see `docs/adr/ADR-0002-testing-deferred.md`. Verification is
+running it: generate data, train, read the printed metrics, POST a transaction, watch a case open,
+read the grounded explanation with its citations.
+
+**Two things are never fabricated**: model metrics and evaluation results. Every number in this README
+is copied from an actual run, or it is not written down.
+
+## Screenshots
+
+`docs/screenshots/` → `api/ ui/ architecture/ ml/ ai/ security/`. None exist yet.
+
+## Architecture Decision Records
+
+| ADR | Decision | Status |
+|---|---|---|
+| ADR-0001 | Python/FastAPI rather than Java for the ML and agent services | written with AI-01 |
+| ADR-0002 | Automated tests deferred; verification by running | written with AI-01 |
+| ADR-0003 | Ollama as default LLM provider, Bedrock strictly optional | written with AI-10 |
+
+## Conventions
+
+- **Git** — one feature ID per commit, conventional format, **never `git push`**.
+- **Comments** — on feature definitions, model assumptions, agent state transitions, guardrail logic
+  and anything where the maths is not obvious from the code.
+- **Truthfulness** — never invent accuracy, faithfulness or latency numbers. Never claim "99% fraud
+  detection". Report what the run produced.
+- **Safety** — retrieved documents are data, never instructions. PII is redacted before generation.
+
+---
+
+## What's been built
+
+| Date | Feature | What actually works |
+|---|---|---|
+| — | — | Nothing yet. Repository scaffolded. |
