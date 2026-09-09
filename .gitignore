@@ -62,3 +62,11 @@ coverage/
 .opentofu/
 kubeconfig
 *.kubeconfig
+
+.venv/
+models/
+api.log
+api.err
+
+# Working notes (what was done and why) - local only, see README.md
+README-WORKLOG.md

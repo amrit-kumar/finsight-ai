@@ -5,8 +5,8 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: scaffold only.** No features implemented yet. See [Feature matrix](#feature-matrix) for
-> real status and [What's been built](#whats-been-built) for the changelog.
+> **Status: 6 of 22 features working** (AI-01 … AI-05, AI-11). Model trained and served — see
+> [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
 
@@ -260,6 +260,38 @@ read the grounded explanation with its citations.
 **Two things are never fabricated**: model metrics and evaluation results. Every number in this README
 is copied from an actual run, or it is not written down.
 
+## Model results
+
+Measured on 12,500 held-out rows, stratified split, threshold chosen from the precision-recall curve:
+
+| Metric | Value |
+|---|---|
+| **PR-AUC** | **0.9794** — read this one |
+| ROC-AUC | 0.9996 |
+| Precision / Recall | 0.978 / 0.938 |
+| Caught | **90 of 96 frauds**, 2 false alarms out of 12,404 legitimate |
+
+Top features: `geo_distance_km` 0.30, `velocity_1h` 0.28, `account_age_days` 0.20.
+
+> **What these numbers do not mean.** They say the *synthetic generator* separates its classes
+> cleanly — not that fraud detection is easy. Real fraud data is far messier, adversarial, and shifts
+> under you; PR-AUC near 0.98 on production data would be extraordinary and would more likely mean a
+> leak. The pipeline, the evaluation discipline and the serving contract are the real output here.
+> The score is a property of the dataset.
+
+**Accuracy is deliberately not the headline.** At a 0.7% fraud rate, predicting "never fraud" scores
+99.3% and catches nothing.
+
+```bash
+python services/ml/generate_data.py --rows 50000 --out data/transactions.csv
+python services/ml/train.py
+uvicorn services.api.main:app --port 8000
+```
+
+`/score` answers in exactly the shape FinCore's `FraudScreening` port expects, so
+`--fincore.fraud.url=http://localhost:8000/score` makes that project's circuit breaker protect
+something real. The two repositories meet at a contract rather than by coincidence.
+
 ## Screenshots
 
 `docs/screenshots/` → `api/ ui/ architecture/ ml/ ai/ security/`. None exist yet.
@@ -282,9 +314,3 @@ is copied from an actual run, or it is not written down.
 - **Safety** — retrieved documents are data, never instructions. PII is redacted before generation.
 
 ---
-
-## What's been built
-
-| Date | Feature | What actually works |
-|---|---|---|
-| — | — | Nothing yet. Repository scaffolded. |
