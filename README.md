@@ -110,17 +110,17 @@ never something that runs up a bill by accident.
 
 | ID | Feature | Status | Evidence |
 |---|---|---|---|
-| AI-01 | Synthetic financial dataset — realistic payment history | ⏳ planned | |
-| AI-02 | Feature engineering pipeline — velocity, geo, amount, device | ⏳ planned | |
-| AI-03 | Fraud ML baseline — first classification model | ⏳ planned | |
-| AI-04 | Model evaluation — precision, recall, ROC-AUC, PR-AUC, confusion matrix | ⏳ planned | |
-| AI-05 | Model serving — FastAPI inference endpoint | ⏳ planned | |
+| AI-01 | Synthetic dataset | ✅ done | 50,000 rows, 0.77% fraud |
+| AI-02 | Feature engineering | ✅ done | velocity, geo, z-score, device |
+| AI-03 | Fraud ML baseline | ✅ done | RandomForest, class-weight balanced |
+| AI-04 | Model evaluation | ✅ done | **PR-AUC 0.979, recall 0.938** |
+| AI-05 | Model serving | ✅ done | FastAPI `/score` on :8000 |
 | AI-06 | Streaming scoring — consume transactions, score in flight | ⏳ planned | |
 | AI-07 | Investigation cases — auto-create above threshold | ⏳ planned | |
 | AI-08 | Knowledge ingestion — policies, runbooks, documents | ⏳ planned | |
 | AI-09 | Embeddings + vector search — semantic retrieval | ⏳ planned | |
 | AI-10 | RAG pipeline — retrieve evidence before generation | ⏳ planned | |
-| AI-11 | Explain transaction — natural-language score explanation | ⏳ planned | |
+| AI-11 | Explain transaction | ✅ done | plain-language reasons |
 | AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
 | AI-13 | Tool calling — transaction / customer / risk lookup | ⏳ planned | |
 | AI-14 | MCP integration — expose investigation tools | ⏳ planned | |
