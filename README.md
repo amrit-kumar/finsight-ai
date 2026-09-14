@@ -300,9 +300,9 @@ something real. The two repositories meet at a contract rather than by coinciden
 
 | ADR | Decision | Status |
 |---|---|---|
-| ADR-0001 | Python/FastAPI rather than Java for the ML and agent services | written with AI-01 |
-| ADR-0002 | Automated tests deferred; verification by running | written with AI-01 |
-| ADR-0003 | Ollama as default LLM provider, Bedrock strictly optional | written with AI-10 |
+| [ADR-0001](docs/adr/ADR-0001-python-fastapi.md) | Python/FastAPI rather than Java for the ML and agent services | in effect since AI-01, written 2026-09-13 |
+| [ADR-0002](docs/adr/ADR-0002-testing-deferred.md) | Automated tests deferred; verification by running | decided 2026-09-09, written 2026-09-13 |
+| ADR-0003 | Ollama as default LLM provider, Bedrock strictly optional | to be written with AI-10 |
 
 ## Conventions
 
