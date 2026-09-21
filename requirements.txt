@@ -7,3 +7,5 @@ fastapi==0.115.6
 uvicorn==0.34.0
 pydantic==2.10.4
 joblib==1.4.2
+# Streaming scoring (AI-06). librdkafka underneath, with prebuilt wheels - nothing to compile on Windows.
+confluent-kafka==2.15.1

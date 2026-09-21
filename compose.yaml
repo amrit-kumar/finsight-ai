@@ -1,0 +1,25 @@
+# Local infrastructure for FinSight AI. The host ports are FinSight's own: FinCore, ReliabilityHub, TradeForge and
+# SpringForge already publish Kafka on 9092, 29092, 39092 and 49092, and the stacks should be able to run side by side.
+
+name: finsight
+
+services:
+  kafka:
+    image: apache/kafka:4.2.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # One client listener, on the same port inside the container and out, advertised as localhost - the scorer and
+      # the producer run on the host.
+      KAFKA_LISTENERS: PLAINTEXT://:59092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:59092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # ponytail: topics are created on first use, one partition each; a shared cluster declares them up front.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "59092:59092"

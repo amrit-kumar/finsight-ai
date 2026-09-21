@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 6 of 22 features working** (AI-01 … AI-05, AI-11). Model trained and served — see
+> **Status: 7 of 22 features working** (AI-01 … AI-06, AI-11). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -92,7 +92,7 @@ never something that runs up a bill by accident.
 | FastAPI + Pydantic | Typed request/response contracts and generated OpenAPI for the inference and agent endpoints |
 | scikit-learn (XGBoost optional) | Well-understood baselines; the point is honest evaluation, not exotic models |
 | pandas | Feature engineering over synthetic transaction history |
-| Kafka 4.2 | Consumes the transaction stream FinCore produces — the two projects join here |
+| Kafka 4.2 | The transaction stream the scorer consumes (AI-06), fed by a synthetic producer; FinCore reaches the model over `/score` |
 | PostgreSQL | Cases, decisions, feedback, evaluation runs |
 | Qdrant 1.19 | Vector search for policies and prior cases — replaces Pinecone, Apache-2.0, runs locally |
 | Ollama | Local LLM inference — replaces Bedrock for the default path, MIT-licensed |
@@ -115,7 +115,7 @@ never something that runs up a bill by accident.
 | AI-03 | Fraud ML baseline | ✅ done | RandomForest, class-weight balanced |
 | AI-04 | Model evaluation | ✅ done | **PR-AUC 0.979, recall 0.938** |
 | AI-05 | Model serving | ✅ done | FastAPI `/score` on :8000 |
-| AI-06 | Streaming scoring — consume transactions, score in flight | ⏳ planned | |
+| AI-06 | Streaming scoring — consume transactions, score in flight | ✅ done | **2,000 of 2,000 scored across a hard-killed scorer: none lost, 1 replayed; 2 malformed events rejected** |
 | AI-07 | Investigation cases — auto-create above threshold | ⏳ planned | |
 | AI-08 | Knowledge ingestion — policies, runbooks, documents | ⏳ planned | |
 | AI-09 | Embeddings + vector search — semantic retrieval | ⏳ planned | |
@@ -151,7 +151,8 @@ are imbalanced and accuracy would be misleading. FastAPI `/score` endpoint servi
 
 ### M2 — Streaming & cases (AI-06 … AI-07)
 
-Kafka consumer scoring transactions as they arrive from FinCore's `PaymentCreated` topic. Cases opened
+Kafka consumer scoring transactions as they arrive, published by a synthetic producer (FinCore reaches the model over
+`/score`). Cases opened
 automatically above a configurable threshold, with the score and contributing features attached so the
 analyst sees why the case exists.
 
@@ -189,13 +190,14 @@ finsight-ai/
 ├── services/
 │   ├── ml/            feature pipeline, training, evaluation
 │   ├── api/           FastAPI inference + case API
+│   ├── stream/        Kafka scorer and synthetic transaction producer
 │   └── agent/         LangGraph agent, tools, MCP server
 ├── ui/                Angular 22 analyst investigation console
 ├── data/              synthetic datasets (generated, gitignored)
 ├── notebooks/         exploration
 ├── evaluation/        eval sets, results, comparison reports
+├── compose.yaml       local infrastructure: Kafka now; Postgres and Qdrant join with their features
 ├── infra/
-│   ├── docker/        compose: kafka, postgres, qdrant
 │   └── qdrant/        collection config
 ├── postman/           collection + local environment
 ├── docs/
@@ -207,27 +209,58 @@ finsight-ai/
 
 ## Local setup
 
-**Prerequisites** — Python 3.12, Docker Desktop, Node 22+ (UI only), Ollama installed on the host
-(CPU is fine; generation is slower without a GPU).
+**Prerequisites** — Python 3.12 and Docker Desktop, nothing more yet. The features that need a local model (Ollama) or
+the analyst console (Node) are not built, and this section will name them when they are.
 
-Exact commands land with AI-01. The shape will be:
+From the repository root, in a virtual environment (`.venv\Scripts\activate` on Windows, `source .venv/bin/activate`
+elsewhere):
 
 ```bash
-docker compose --profile ai up -d
+python -m venv .venv
 ```
 
 ```bash
-ollama pull llama3.1
+python -m pip install -r requirements.txt
 ```
 
-| Surface | URL |
+The data, the model and the scoring API (AI-01 … AI-05):
+
+```bash
+python services/ml/generate_data.py
+```
+
+```bash
+python services/ml/train.py
+```
+
+```bash
+python -m uvicorn services.api.main:app --port 8000
+```
+
+Streaming scoring (AI-06): Kafka from `compose.yaml`, then the scorer in one terminal and the producer in another.
+
+```bash
+docker compose up -d kafka
+```
+
+```bash
+python -m services.stream.scorer
+```
+
+```bash
+python -m services.stream.producer --count 2000
+```
+
+Outcomes go to `transactions.scored`, and anything that cannot be scored to `transactions.rejected` with the reason.
+Delivery is at least once. Measured locally at a median of 41.8 ms of model time per event (p95 57.4 ms). After a hard
+kill, a replacement scorer got its partition back 40 seconds later - once the group gave up on the dead member - and
+carried on from the last committed offset.
+
+| Surface | Address |
 |---|---|
-| Inference / case API | http://localhost:8000 |
+| Scoring API | http://localhost:8000 |
 | OpenAPI | http://localhost:8000/docs |
-| Qdrant dashboard | http://localhost:6333/dashboard |
-| Analyst console | http://localhost:4200 |
-
-Environment: `LLM_PROVIDER=ollama` is the default and runs everything offline.
+| Kafka, for clients on the host | localhost:59092 |
 
 ## Demo credentials
 
@@ -242,7 +275,7 @@ All transaction and customer data is generated. No real financial data enters th
 
 ## API documentation & Postman
 
-FastAPI generates OpenAPI at `/docs`. Postman collection organised by capability:
+FastAPI generates OpenAPI at `/docs`. A Postman collection is planned, organised by capability:
 
 ```
 FinSight AI
