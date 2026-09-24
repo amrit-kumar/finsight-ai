@@ -41,6 +41,39 @@ FEATURES = [
 ]
 
 
+def split(frame: pd.DataFrame):
+    """The one train/test split - shared with the model comparison (AI-22), so every model is judged on the same rows."""
+    # Stratified so the test set keeps the real fraud rate. Without it, a random split of a 0.7%
+    # positive class can land a wildly different rate in test and make the metrics meaningless.
+    return train_test_split(frame[FEATURES], frame["is_fraud"], test_size=0.25, random_state=42,
+                            stratify=frame["is_fraud"])
+
+
+def baseline() -> RandomForestClassifier:
+    # class_weight balanced rather than resampling: it costs nothing, keeps the data honest, and
+    # avoids inventing synthetic positives that the model can memorise.
+    return RandomForestClassifier(
+        n_estimators=200,
+        max_depth=12,
+        min_samples_leaf=5,
+        class_weight="balanced",
+        random_state=42,
+        n_jobs=-1,
+    )
+
+
+def best_f1_threshold(y_true, probabilities) -> tuple[float, float, float]:
+    """The threshold at the best F1, with the precision and recall it gives.
+
+    Picked from the data rather than defaulting to 0.5. For an imbalanced problem 0.5 is arbitrary;
+    best-F1 is at least a stated rule. A real deployment picks it from the cost of a false positive
+    against a missed fraud, which is a business input, not a modelling one."""
+    precision, recall, thresholds = precision_recall_curve(y_true, probabilities)
+    f1 = (2 * precision * recall) / (precision + recall + 1e-12)
+    best = int(f1[:-1].argmax())
+    return float(thresholds[best]), float(precision[best]), float(recall[best])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="data/transactions.csv")
@@ -49,37 +82,16 @@ def main() -> None:
     args = parser.parse_args()
 
     frame = pd.read_csv(args.data)
-    x = frame[FEATURES]
     y = frame["is_fraud"]
+    x_train, x_test, y_train, y_test = split(frame)
 
-    # Stratified so the test set keeps the real fraud rate. Without it, a random split of a 0.7%
-    # positive class can land a wildly different rate in test and make the metrics meaningless.
-    x_train, x_test, y_train, y_test = train_test_split(
-        x, y, test_size=0.25, random_state=42, stratify=y)
-
-    # class_weight balanced rather than resampling: it costs nothing, keeps the data honest, and
-    # avoids inventing synthetic positives that the model can memorise.
-    model = RandomForestClassifier(
-        n_estimators=200,
-        max_depth=12,
-        min_samples_leaf=5,
-        class_weight="balanced",
-        random_state=42,
-        n_jobs=-1,
-    )
+    model = baseline()
     model.fit(x_train, y_train)
 
     probabilities = model.predict_proba(x_test)[:, 1]
     roc_auc = roc_auc_score(y_test, probabilities)
     pr_auc = average_precision_score(y_test, probabilities)
-
-    # Pick the threshold from the data rather than defaulting to 0.5. For an imbalanced problem 0.5
-    # is arbitrary; best-F1 is at least a stated rule. A real deployment picks it from the cost of a
-    # false positive against a missed fraud, which is a business input, not a modelling one.
-    precision, recall, thresholds = precision_recall_curve(y_test, probabilities)
-    f1 = (2 * precision * recall) / (precision + recall + 1e-12)
-    best = int(f1[:-1].argmax())
-    threshold = float(thresholds[best])
+    threshold, precision, recall = best_f1_threshold(y_test, probabilities)
 
     predictions = (probabilities >= threshold).astype(int)
     matrix = confusion_matrix(y_test, predictions)
@@ -92,8 +104,8 @@ def main() -> None:
         "roc_auc": round(float(roc_auc), 4),
         "pr_auc": round(float(pr_auc), 4),
         "threshold": round(threshold, 4),
-        "precision": round(float(precision[best]), 4),
-        "recall": round(float(recall[best]), 4),
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
         "confusion_matrix": {
             "true_negative": int(tn), "false_positive": int(fp),
             "false_negative": int(fn), "true_positive": int(tp),

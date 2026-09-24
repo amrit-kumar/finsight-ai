@@ -131,7 +131,7 @@ never something that runs up a bill by accident.
 | AI-19 | Cost / latency telemetry — tokens, model latency, request cost | ⏳ planned | |
 | AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
 | AI-21 | AgentCore deployment — agent runtime, identity, observability (optional) | ⏳ planned | |
-| AI-22 | Model / version comparison — prompts, models, evaluations | ⏳ planned | |
+| AI-22 | Model / version comparison — prompts, models, evaluations | 🚧 in progress | **models half: 3 models on the same 12,500 rows, equal on quality, 0.94–40.8 ms per row; the prompts half needs a local LLM** |
 
 Legend: ⏳ planned · 🚧 in progress · ✅ done
 
@@ -314,6 +314,19 @@ Top features: `geo_distance_km` 0.30, `velocity_1h` 0.28, `account_age_days` 0.2
 
 **Accuracy is deliberately not the headline.** At a 0.7% fraud rate, predicting "never fraud" scores
 99.3% and catches nothing.
+
+**Compared on the same rows (AI-22).** Two challengers, trained on the same training rows and judged on the same 12,500,
+each with its threshold at its own best F1 (`python -m services.ml.compare`, report in `evaluation/model-comparison.json`):
+
+| Model | PR-AUC | ROC-AUC | Precision | Recall | Fit | One row |
+|---|---|---|---|---|---|---|
+| Random forest (deployed) | 0.9794 | 0.9996 | 0.978 | 0.938 | 0.92 s | 40.8 ms |
+| Gradient boosting (histogram) | 0.9718 | 0.9995 | 0.968 | 0.938 | 0.83 s | 5.1 ms |
+| Logistic regression | 0.9784 | 0.9994 | 0.989 | 0.948 | 0.26 s | 0.94 ms |
+
+Measured locally. With 96 frauds in the test rows, the quality differences come to one or two transactions - noise - so
+the real finding is latency: the forest spends 40.8 ms on one row, most of what the stream spends per event. The deployed
+model stays as it is, and each threshold is picked on the test rows, which flatters every model alike.
 
 ```bash
 python services/ml/generate_data.py --rows 50000 --out data/transactions.csv

@@ -1,0 +1,36 @@
+{
+  "rows_test": 12500,
+  "frauds_in_test": 96,
+  "models": [
+    {
+      "model": "random forest (deployed)",
+      "pr_auc": 0.9794,
+      "roc_auc": 0.9996,
+      "threshold": 0.4776,
+      "precision": 0.9783,
+      "recall": 0.9375,
+      "fit_seconds": 0.92,
+      "single_row_ms": 40.82
+    },
+    {
+      "model": "gradient boosting (hist)",
+      "pr_auc": 0.9718,
+      "roc_auc": 0.9995,
+      "threshold": 0.6086,
+      "precision": 0.9677,
+      "recall": 0.9375,
+      "fit_seconds": 0.83,
+      "single_row_ms": 5.13
+    },
+    {
+      "model": "logistic regression",
+      "pr_auc": 0.9784,
+      "roc_auc": 0.9994,
+      "threshold": 0.9892,
+      "precision": 0.9891,
+      "recall": 0.9479,
+      "fit_seconds": 0.26,
+      "single_row_ms": 0.94
+    }
+  ]
+}
