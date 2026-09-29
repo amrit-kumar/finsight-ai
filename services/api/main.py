@@ -9,15 +9,21 @@ Point FinCore at this with `--fincore.fraud.url=http://localhost:8000/score` and
 is protecting something real.
 """
 
+import os
 import pathlib
+from datetime import datetime
 from typing import Literal
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+import psycopg
+from fastapi import FastAPI, HTTPException, Query
+from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 MODEL_PATH = pathlib.Path("models/fraud.joblib")
+# The compose database's synthetic local login by default; anywhere else, FINSIGHT_DB says where the cases live.
+DATABASE = os.environ.get("FINSIGHT_DB", "postgresql://finsight:finsight@localhost:5435/finsight")
 
 app = FastAPI(title="FinSight AI", version="0.1.0")
 
@@ -97,3 +103,42 @@ def explain(request: ScoreRequest, probability: float, threshold: float) -> list
 
     reasons.append(f"model probability {probability:.3f} against a threshold of {threshold:.3f}")
     return reasons
+
+
+class Case(BaseModel):
+    id: int
+    transaction_id: str
+    score: int
+    decision: Literal["APPROVE", "DECLINE"]
+    reasons: list[str]
+    status: str
+    opened_at: datetime
+
+
+CASE_COLUMNS = "id, transaction_id, score, decision, reasons, status, opened_at"
+
+
+def cases_db() -> psycopg.Connection:
+    """A database that is down is a 503 - the same answer as a missing model - rather than a stack trace."""
+    try:
+        # ponytail: a connection per request; a pool once the API sees real traffic.
+        return psycopg.connect(DATABASE, row_factory=dict_row)
+    except psycopg.OperationalError as down:
+        raise HTTPException(503, "the cases database is unavailable") from down
+
+
+@app.get("/cases", response_model=list[Case])
+def cases(status: str = "OPEN", limit: int = Query(50, ge=1, le=500)) -> list[dict]:
+    """The analyst's queue (AI-07): cases in one status, highest score first."""
+    with cases_db() as db:
+        return db.execute(f"SELECT {CASE_COLUMNS} FROM cases WHERE status = %s ORDER BY score DESC, opened_at LIMIT %s",
+                          (status, limit)).fetchall()
+
+
+@app.get("/cases/{case_id}", response_model=Case)
+def case(case_id: int) -> dict:
+    with cases_db() as db:
+        row = db.execute(f"SELECT {CASE_COLUMNS} FROM cases WHERE id = %s", (case_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"no case {case_id}")
+    return row

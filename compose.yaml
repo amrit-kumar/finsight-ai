@@ -1,5 +1,5 @@
-# Local infrastructure for FinSight AI. The host ports are FinSight's own: FinCore, ReliabilityHub, TradeForge and
-# SpringForge already publish Kafka on 9092, 29092, 39092 and 49092, and the stacks should be able to run side by side.
+# Local infrastructure for FinSight AI. The host ports are FinSight's own - the other projects' stacks already publish
+# Kafka on 9092, 29092, 39092 and 49092 and Postgres on 5433 and 5434 - so the stacks can run side by side.
 
 name: finsight
 
@@ -23,3 +23,21 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     ports:
       - "59092:59092"
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: finsight
+      POSTGRES_USER: finsight
+      # Synthetic and local-only (see .env.example), on a port bound to this machine alone.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-finsight}
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      # The schema runs on first start. There is no data volume yet, so `docker compose down` starts clean.
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finsight -d finsight"]
+      interval: 5s
+      timeout: 3s
+      retries: 10

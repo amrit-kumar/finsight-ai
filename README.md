@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 7 of 22 features working** (AI-01 … AI-06, AI-11). Model trained and served — see
+> **Status: 8 of 22 features working** (AI-01 … AI-07, AI-11). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -116,7 +116,7 @@ never something that runs up a bill by accident.
 | AI-04 | Model evaluation | ✅ done | **PR-AUC 0.979, recall 0.938** |
 | AI-05 | Model serving | ✅ done | FastAPI `/score` on :8000 |
 | AI-06 | Streaming scoring — consume transactions, score in flight | ✅ done | **2,000 of 2,000 scored across a hard-killed scorer: none lost, 1 replayed; 2 malformed events rejected** |
-| AI-07 | Investigation cases — auto-create above threshold | ⏳ planned | |
+| AI-07 | Investigation cases — auto-create above threshold | ✅ done | **every decline and near miss (13 of 2,000) opened exactly one case; a full replay opened none twice; served by `/cases`** |
 | AI-08 | Knowledge ingestion — policies, runbooks, documents | ⏳ planned | |
 | AI-09 | Embeddings + vector search — semantic retrieval | ⏳ planned | |
 | AI-10 | RAG pipeline — retrieve evidence before generation | ⏳ planned | |
@@ -191,13 +191,15 @@ finsight-ai/
 │   ├── ml/            feature pipeline, training, evaluation
 │   ├── api/           FastAPI inference + case API
 │   ├── stream/        Kafka scorer and synthetic transaction producer
+│   ├── cases/         opens investigation cases from the scored stream
 │   └── agent/         LangGraph agent, tools, MCP server
 ├── ui/                Angular 22 analyst investigation console
 ├── data/              synthetic datasets (generated, gitignored)
 ├── notebooks/         exploration
 ├── evaluation/        eval sets, results, comparison reports
-├── compose.yaml       local infrastructure: Kafka now; Postgres and Qdrant join with their features
+├── compose.yaml       local infrastructure: Kafka and Postgres now; Qdrant joins with its feature
 ├── infra/
+│   ├── postgres/      the cases schema, run on the database's first start
 │   └── qdrant/        collection config
 ├── postman/           collection + local environment
 ├── docs/
@@ -256,11 +258,28 @@ Delivery is at least once. Measured locally at a median of 41.8 ms of model time
 kill, a replacement scorer got its partition back 40 seconds later - once the group gave up on the dead member - and
 carried on from the last committed offset.
 
+Cases (AI-07): Postgres from the same compose file - with a synthetic, local-only password, see `.env.example` - and the
+case opener beside the scorer.
+
+```bash
+docker compose up -d postgres
+```
+
+```bash
+python -m services.cases.opener
+```
+
+Every decline opens a case, and so does any approval scoring 40 or more (`--threshold`): a band below where the model
+declines, so near misses reach a person too. Opening is idempotent by transaction id, so the scorer's replays never open a
+second case. `GET /cases` lists the open cases, highest score first; `GET /cases/{id}` returns one.
+
 | Surface | Address |
 |---|---|
 | Scoring API | http://localhost:8000 |
 | OpenAPI | http://localhost:8000/docs |
 | Kafka, for clients on the host | localhost:59092 |
+| Postgres, this machine only | localhost:5435 |
+| Case queue | http://localhost:8000/cases |
 
 ## Demo credentials
 

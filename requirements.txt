@@ -9,3 +9,5 @@ pydantic==2.10.4
 joblib==1.4.2
 # Streaming scoring (AI-06). librdkafka underneath, with prebuilt wheels - nothing to compile on Windows.
 confluent-kafka==2.15.1
+# Cases in Postgres (AI-07). The binary build bundles libpq, so nothing else needs installing.
+psycopg[binary]==3.3.5
