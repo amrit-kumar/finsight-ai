@@ -41,3 +41,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    # Scrapes the API and the streaming scorer, which run on the host (AI-19). Port 9095, since FinCore and
+    # ReliabilityHub already publish Prometheus on 9090.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9095:9090"

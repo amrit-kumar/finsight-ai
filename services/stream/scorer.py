@@ -19,6 +19,7 @@ import time
 
 from confluent_kafka import Consumer, KafkaError, Producer
 from fastapi import HTTPException
+from prometheus_client import start_http_server
 
 from services.api.main import ScoreRequest, model_bundle, score
 
@@ -31,6 +32,7 @@ def main() -> int:
     parser.add_argument("--group", default="finsight-scorer")
     parser.add_argument("--exit-when-idle", type=float, default=0,
                         help="seconds without an event before stopping with a summary; 0 runs until Ctrl+C")
+    parser.add_argument("--metrics-port", type=int, default=0, help="serve Prometheus metrics on this port; 0 serves none")
     args = parser.parse_args()
 
     try:
@@ -38,6 +40,10 @@ def main() -> int:
     except HTTPException as missing:
         print(missing.detail, file=sys.stderr)
         return 1
+
+    if args.metrics_port:
+        # The model's metrics are recorded inside score(), shared with the API (AI-19); this is the scorer's door to them.
+        start_http_server(args.metrics_port)
 
     consumer = Consumer({"bootstrap.servers": args.bootstrap, "group.id": args.group,
                          "enable.auto.commit": False, "auto.offset.reset": "earliest"})
@@ -95,7 +101,7 @@ def main() -> int:
     if timings:
         ordered = sorted(timings)
         p95 = ordered[int(0.95 * (len(ordered) - 1))]
-        print(f"scored {len(ordered)}, rejected {rejected}; model time per event: "
+        print(f"scored {len(ordered)}, rejected {rejected}; scoring time per event: "
               f"median {statistics.median(ordered) * 1000:.1f} ms, p95 {p95 * 1000:.1f} ms")
     else:
         print(f"scored 0, rejected {rejected}")

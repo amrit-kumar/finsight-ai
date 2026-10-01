@@ -128,7 +128,7 @@ never something that runs up a bill by accident.
 | AI-16 | Guardrails — prompt injection, PII, unsafe output | ⏳ planned | |
 | AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | ⏳ planned | |
 | AI-18 | Feedback loop — analyst decisions captured for evaluation | ⏳ planned | |
-| AI-19 | Cost / latency telemetry — tokens, model latency, request cost | ⏳ planned | |
+| AI-19 | Cost / latency telemetry — tokens, model latency, request cost | 🚧 in progress | **scoring time and counts from the API and the scorer, read back through Prometheus; its median within 1.3 ms of the scorer's exact one. Tokens and cost need an LLM** |
 | AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
 | AI-21 | AgentCore deployment — agent runtime, identity, observability (optional) | ⏳ planned | |
 | AI-22 | Model / version comparison — prompts, models, evaluations | 🚧 in progress | **models half: 3 models on the same 12,500 rows, equal on quality, 0.94–40.8 ms per row; the prompts half needs a local LLM** |
@@ -197,9 +197,10 @@ finsight-ai/
 ├── data/              synthetic datasets (generated, gitignored)
 ├── notebooks/         exploration
 ├── evaluation/        eval sets, results, comparison reports
-├── compose.yaml       local infrastructure: Kafka and Postgres now; Qdrant joins with its feature
+├── compose.yaml       local infrastructure: Kafka, Postgres and Prometheus now; Qdrant joins with its feature
 ├── infra/
 │   ├── postgres/      the cases schema, run on the database's first start
+│   ├── prometheus/    scrape configuration for the API and the scorer
 │   └── qdrant/        collection config
 ├── postman/           collection + local environment
 ├── docs/
@@ -254,7 +255,7 @@ python -m services.stream.producer --count 2000
 ```
 
 Outcomes go to `transactions.scored`, and anything that cannot be scored to `transactions.rejected` with the reason.
-Delivery is at least once. Measured locally at a median of 41.8 ms of model time per event (p95 57.4 ms). After a hard
+Delivery is at least once. Measured locally at a median of 41.8 ms of scoring time per event (p95 57.4 ms), with the scorer running alone. After a hard
 kill, a replacement scorer got its partition back 40 seconds later - once the group gave up on the dead member - and
 carried on from the last committed offset.
 
@@ -273,6 +274,22 @@ Every decline opens a case, and so does any approval scoring 40 or more (`--thre
 declines, so near misses reach a person too. Opening is idempotent by transaction id, so the scorer's replays never open a
 second case. `GET /cases` lists the open cases, highest score first; `GET /cases/{id}` returns one.
 
+Telemetry (AI-19): Prometheus from the same compose file scrapes the API's `/metrics` and the scorer, which serves its
+metrics when started with `--metrics-port 9102`.
+
+```bash
+docker compose up -d prometheus
+```
+
+```bash
+python -m services.stream.scorer --metrics-port 9102
+```
+
+`finsight_scoring_seconds` is the time to score one transaction and `finsight_scored_total` counts decisions, from
+whichever process did the scoring. Measured locally with the API and the scorer scoring at the same time: a median of
+106 ms a transaction, with Prometheus's histogram median within 1.3 ms of the scorer's exact figure. Tokens and cost
+join these once there is a language model to count.
+
 | Surface | Address |
 |---|---|
 | Scoring API | http://localhost:8000 |
@@ -280,6 +297,7 @@ second case. `GET /cases` lists the open cases, highest score first; `GET /cases
 | Kafka, for clients on the host | localhost:59092 |
 | Postgres, this machine only | localhost:5435 |
 | Case queue | http://localhost:8000/cases |
+| Prometheus | http://localhost:9095 |
 
 ## Demo credentials
 

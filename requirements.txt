@@ -11,3 +11,5 @@ joblib==1.4.2
 confluent-kafka==2.15.1
 # Cases in Postgres (AI-07). The binary build bundles libpq, so nothing else needs installing.
 psycopg[binary]==3.3.5
+# Scoring time and counts for Prometheus (AI-19).
+prometheus-client==0.26.0

@@ -17,13 +17,23 @@ from typing import Literal
 import joblib
 import pandas as pd
 import psycopg
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 MODEL_PATH = pathlib.Path("models/fraud.joblib")
 # The compose database's synthetic local login by default; anywhere else, FINSIGHT_DB says where the cases live.
 DATABASE = os.environ.get("FINSIGHT_DB", "postgresql://finsight:finsight@localhost:5435/finsight")
+
+# Scoring time and outcomes (AI-19), recorded wherever score() runs: the API here, or the streaming scorer that imports
+# it. The buckets are fine from 20 to 300 ms, where scoring was measured: about 40 ms with one process scoring, and
+# 100-240 ms with the API and the scorer scoring at once. A quantile is interpolated inside its bucket, so a wide bucket
+# there would report numbers the data never had.
+SCORING_SECONDS = Histogram("finsight_scoring_seconds", "Time to score one transaction, features in to decision out",
+                            buckets=(0.005, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1, 0.125, 0.15, 0.175, 0.2,
+                                     0.25, 0.3, 0.4, 0.5, 1.0))
+SCORED = Counter("finsight_scored_total", "Transactions scored, by decision", ["decision"])
 
 app = FastAPI(title="FinSight AI", version="0.1.0")
 
@@ -64,21 +74,31 @@ def health() -> dict:
     return {"status": "UP", "model_loaded": MODEL_PATH.exists()}
 
 
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    """Prometheus's view of this process (AI-19). Tokens and cost join these once there is a language model to count."""
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.post("/score", response_model=ScoreResponse)
 def score(request: ScoreRequest) -> ScoreResponse:
     bundle = model_bundle()
-    frame = pd.DataFrame([[getattr(request, name) for name in bundle["features"]]],
-                         columns=bundle["features"])
+    # Timed and counted here, the one place both the API and the streaming scorer score a transaction (AI-19).
+    with SCORING_SECONDS.time():
+        frame = pd.DataFrame([[getattr(request, name) for name in bundle["features"]]],
+                             columns=bundle["features"])
 
-    probability = float(bundle["model"].predict_proba(frame)[0][1])
-    threshold = bundle["threshold"]
-    decision = "DECLINE" if probability >= threshold else "APPROVE"
+        probability = float(bundle["model"].predict_proba(frame)[0][1])
+        threshold = bundle["threshold"]
+        decision = "DECLINE" if probability >= threshold else "APPROVE"
 
-    return ScoreResponse(
-        score=int(round(probability * 100)),
-        decision=decision,
-        reasons=explain(request, probability, threshold),
-    )
+        response = ScoreResponse(
+            score=int(round(probability * 100)),
+            decision=decision,
+            reasons=explain(request, probability, threshold),
+        )
+    SCORED.labels(decision).inc()
+    return response
 
 
 def explain(request: ScoreRequest, probability: float, threshold: float) -> list[str]:
