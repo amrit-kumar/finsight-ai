@@ -162,3 +162,56 @@ def case(case_id: int) -> dict:
     if row is None:
         raise HTTPException(404, f"no case {case_id}")
     return row
+
+
+# Human review (AI-15): each action moves a case only from the statuses listed. Anything else is refused, not repaired.
+TRANSITIONS = {
+    "APPROVE": ("APPROVED", ("OPEN", "ESCALATED")),
+    "REJECT": ("REJECTED", ("OPEN", "ESCALATED")),
+    "ESCALATE": ("ESCALATED", ("OPEN",)),
+}
+
+
+class Review(BaseModel):
+    action: Literal["APPROVE", "REJECT", "ESCALATE"]
+    # Who, as the reviewer gives it. There is no sign-in here yet, so this records a name rather than proving one.
+    reviewer: str = Field(pattern=r"^[^@\s]+@[^@\s]+$")
+    reason: str = Field(pattern=r"\S", max_length=2000)
+
+
+class CaseReview(BaseModel):
+    action: str
+    from_status: str
+    to_status: str
+    reviewer: str
+    reason: str
+    reviewed_at: datetime
+
+
+@app.post("/cases/{case_id}/review", response_model=Case)
+def review(case_id: int, decision: Review) -> dict:
+    to_status, allowed_from = TRANSITIONS[decision.action]
+    with cases_db() as db, db.transaction():
+        # The row stays locked until the transaction ends, so two reviewers acting on one case at the same moment cannot
+        # both move it: the second reads the status the first left behind.
+        current = db.execute("SELECT status FROM cases WHERE id = %s FOR UPDATE", (case_id,)).fetchone()
+        if current is None:
+            raise HTTPException(404, f"no case {case_id}")
+        if current["status"] not in allowed_from:
+            raise HTTPException(409, f"case {case_id} is {current['status']}; {decision.action} is allowed from "
+                                     f"{' or '.join(allowed_from)}")
+        db.execute("INSERT INTO case_reviews (case_id, action, from_status, to_status, reviewer, reason)"
+                   " VALUES (%s, %s, %s, %s, %s, %s)",
+                   (case_id, decision.action, current["status"], to_status, decision.reviewer, decision.reason))
+        return db.execute(f"UPDATE cases SET status = %s WHERE id = %s RETURNING {CASE_COLUMNS}",
+                          (to_status, case_id)).fetchone()
+
+
+@app.get("/cases/{case_id}/reviews", response_model=list[CaseReview])
+def reviews(case_id: int) -> list[dict]:
+    """A case's decisions, oldest first: who moved it, from where to where, and why."""
+    with cases_db() as db:
+        if db.execute("SELECT 1 FROM cases WHERE id = %s", (case_id,)).fetchone() is None:
+            raise HTTPException(404, f"no case {case_id}")
+        return db.execute("SELECT action, from_status, to_status, reviewer, reason, reviewed_at FROM case_reviews"
+                          " WHERE case_id = %s ORDER BY reviewed_at, id", (case_id,)).fetchall()

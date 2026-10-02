@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 8 of 22 features working** (AI-01 … AI-07, AI-11). Model trained and served — see
+> **Status: 9 of 22 features working** (AI-01 … AI-07, AI-11, AI-15). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -124,7 +124,7 @@ never something that runs up a bill by accident.
 | AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
 | AI-13 | Tool calling — transaction / customer / risk lookup | ⏳ planned | |
 | AI-14 | MCP integration — expose investigation tools | ⏳ planned | |
-| AI-15 | Human review — approve / reject / escalate | ⏳ planned | |
+| AI-15 | Human review — approve / reject / escalate | ✅ done | **every decision recorded with who and why; moves off the allowed paths refused (409); two reviewers at once: one succeeds, one is refused** |
 | AI-16 | Guardrails — prompt injection, PII, unsafe output | ⏳ planned | |
 | AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | ⏳ planned | |
 | AI-18 | Feedback loop — analyst decisions captured for evaluation | ⏳ planned | |
@@ -289,6 +289,16 @@ python -m services.stream.scorer --metrics-port 9102
 whichever process did the scoring. Measured locally with the API and the scorer scoring at the same time: a median of
 106 ms a transaction, with Prometheus's histogram median within 1.3 ms of the scorer's exact figure. Tokens and cost
 join these once there is a language model to count.
+
+Review (AI-15): a person decides each case - approve (legitimate), reject (fraud confirmed) or escalate - and says why.
+
+```bash
+curl -X POST localhost:8000/cases/1/review -H "content-type: application/json" -d "{\"action\": \"ESCALATE\", \"reviewer\": \"analyst@example.local\", \"reason\": \"New device on an old account.\"}"
+```
+
+Approve and reject are allowed from OPEN or ESCALATED, escalate only from OPEN; anything else is refused with a 409. Every
+decision is kept in `case_reviews`, and `GET /cases/{id}/reviews` returns a case's history. There is no sign-in yet, so
+`reviewer` records a name rather than proving one.
 
 | Surface | Address |
 |---|---|
