@@ -305,7 +305,7 @@ decision is kept in `case_reviews`, and `GET /cases/{id}/reviews` returns a case
 | Scoring API | http://localhost:8000 |
 | OpenAPI | http://localhost:8000/docs |
 | Kafka, for clients on the host | localhost:59092 |
-| Postgres, this machine only | localhost:5435 |
+| Postgres, this machine only | 127.0.0.1:5435 |
 | Case queue | http://localhost:8000/cases |
 | Prometheus | http://localhost:9095 |
 

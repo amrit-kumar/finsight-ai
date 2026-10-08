@@ -27,8 +27,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bootstrap", default="localhost:59092")
     # The default is the compose database's synthetic local login; anywhere else, FINSIGHT_DB says where to connect.
+    # 127.0.0.1 rather than localhost, which resolves to ::1 first and costs a connect timeout (see services/api/main.py).
     parser.add_argument("--database",
-                        default=os.environ.get("FINSIGHT_DB", "postgresql://finsight:finsight@localhost:5435/finsight"))
+                        default=os.environ.get("FINSIGHT_DB", "postgresql://finsight:finsight@127.0.0.1:5435/finsight"))
     parser.add_argument("--threshold", type=int, default=40,
                         help="approvals scoring at or above this open a case too; declines always do")
     parser.add_argument("--exit-when-idle", type=float, default=0,

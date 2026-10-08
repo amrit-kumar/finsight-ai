@@ -23,8 +23,10 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 MODEL_PATH = pathlib.Path("models/fraud.joblib")
-# The compose database's synthetic local login by default; anywhere else, FINSIGHT_DB says where the cases live.
-DATABASE = os.environ.get("FINSIGHT_DB", "postgresql://finsight:finsight@localhost:5435/finsight")
+# The compose database's synthetic local login by default; anywhere else, FINSIGHT_DB says where the cases live. The
+# address is 127.0.0.1, not localhost: compose publishes Postgres on 127.0.0.1 only, localhost resolves to ::1 first on
+# this machine, and libpq waited 130 seconds for that attempt to time out on every connection before trying 127.0.0.1.
+DATABASE = os.environ.get("FINSIGHT_DB", "postgresql://finsight:finsight@127.0.0.1:5435/finsight")
 
 # Scoring time and outcomes (AI-19), recorded wherever score() runs: the API here, or the streaming scorer that imports
 # it. The buckets are fine from 20 to 300 ms, where scoring was measured: about 40 ms with one process scoring, and
