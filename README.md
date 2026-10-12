@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 9 of 22 features working** (AI-01 … AI-07, AI-11, AI-15). Model trained and served — see
+> **Status: 10 of 22 features working** (AI-01 … AI-07, AI-11, AI-15, AI-18). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -127,7 +127,7 @@ never something that runs up a bill by accident.
 | AI-15 | Human review — approve / reject / escalate | ✅ done | **every decision recorded with who and why; moves off the allowed paths refused (409); two reviewers at once: one succeeds, one is refused** |
 | AI-16 | Guardrails — prompt injection, PII, unsafe output | ⏳ planned | |
 | AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | ⏳ planned | |
-| AI-18 | Feedback loop — analyst decisions captured for evaluation | ⏳ planned | |
+| AI-18 | Feedback loop — analyst decisions captured for evaluation | ✅ done | **closed cases exported as labelled rows beside the model's score; a decline the analyst approved counts as a false alarm; open and escalated cases left out** |
 | AI-19 | Cost / latency telemetry — tokens, model latency, request cost | 🚧 in progress | **scoring time and counts from the API and the scorer, read back through Prometheus; its median within 1.3 ms of the scorer's exact one. Tokens and cost need an LLM** |
 | AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
 | AI-21 | AgentCore deployment — agent runtime, identity, observability (optional) | ⏳ planned | |
@@ -299,6 +299,16 @@ curl -X POST localhost:8000/cases/1/review -H "content-type: application/json" -
 Approve and reject are allowed from OPEN or ESCALATED, escalate only from OPEN; anything else is refused with a 409. Every
 decision is kept in `case_reviews`, and `GET /cases/{id}/reviews` returns a case's history. There is no sign-in yet, so
 `reviewer` records a name rather than proving one.
+
+Feedback (AI-18): closed cases exported as labelled evaluation data - the model's score and decision beside the analyst's
+verdict, who gave it and why.
+
+```bash
+python -m services.cases.export_feedback
+```
+
+A rejected case is labelled fraud (1) and an approved one a false alarm (0); open and escalated cases have no verdict yet
+and are left out. The file goes to `data/feedback.csv`, outside version control.
 
 | Surface | Address |
 |---|---|
