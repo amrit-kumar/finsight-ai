@@ -32,3 +32,18 @@ CREATE TABLE case_reviews (
 );
 
 CREATE INDEX case_reviews_by_case ON case_reviews (case_id, reviewed_at);
+
+-- Every scored transaction (AI-13), kept as the evidence an investigation looks things up in: what arrived, for which
+-- customer, and what the model made of it. Written together with its case, when it earns one.
+CREATE TABLE transactions (
+    transaction_id text        PRIMARY KEY,
+    customer_id    text,
+    features       jsonb       NOT NULL,
+    score          smallint    NOT NULL CHECK (score BETWEEN 0 AND 100),
+    decision       text        NOT NULL CHECK (decision IN ('APPROVE', 'DECLINE')),
+    reasons        jsonb       NOT NULL,
+    scored_at      timestamptz NOT NULL DEFAULT now()
+);
+
+-- A customer's history, newest first.
+CREATE INDEX transactions_by_customer ON transactions (customer_id, scored_at DESC);

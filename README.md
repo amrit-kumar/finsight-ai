@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 10 of 22 features working** (AI-01 … AI-07, AI-11, AI-15, AI-18). Model trained and served — see
+> **Status: 11 of 22 features working** (AI-01 … AI-07, AI-11, AI-13, AI-15, AI-18). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -122,7 +122,7 @@ never something that runs up a bill by accident.
 | AI-10 | RAG pipeline — retrieve evidence before generation | ⏳ planned | |
 | AI-11 | Explain transaction | ✅ done | plain-language reasons |
 | AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
-| AI-13 | Tool calling — transaction / customer / risk lookup | ⏳ planned | |
+| AI-13 | Tool calling — transaction / customer / risk lookup | ✅ done | **transaction, customer and risk lookups over every scored transaction, called with real and unknown ids; a what-if moved a 100 to a 19** |
 | AI-14 | MCP integration — expose investigation tools | ⏳ planned | |
 | AI-15 | Human review — approve / reject / escalate | ✅ done | **every decision recorded with who and why; moves off the allowed paths refused (409); two reviewers at once: one succeeds, one is refused** |
 | AI-16 | Guardrails — prompt injection, PII, unsafe output | ⏳ planned | |
@@ -309,6 +309,18 @@ python -m services.cases.export_feedback
 
 A rejected case is labelled fraud (1) and an approved one a false alarm (0); open and escalated cases have no verdict yet
 and are left out. The file goes to `data/feedback.csv`, outside version control.
+
+Investigation tools (AI-13): every scored transaction is kept, with its customer - one of 150 synthetic ones by default
+(`--customers` on the producer) - so an investigation has something to look up. The tools are plain functions in
+`services/agent/tools.py`:
+
+```bash
+python -c "from services.agent import tools; print(tools.customer_lookup('cust-0037', recent=3))"
+```
+
+`transaction_lookup` returns a transaction with its features, outcome and case; `customer_lookup` a customer's history;
+`risk_lookup` the deployed model's view of any features, for asking what would change an outcome. A lookup that finds
+nothing answers `"found": false`.
 
 | Surface | Address |
 |---|---|

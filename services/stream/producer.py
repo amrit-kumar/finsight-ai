@@ -12,6 +12,7 @@ import argparse
 import csv
 import json
 import pathlib
+import random
 import sys
 import uuid
 
@@ -24,6 +25,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--customers", type=int, default=150, help="how many synthetic customers the transactions share")
     parser.add_argument("--bootstrap", default="localhost:59092")
     parser.add_argument("--truth", default="data/stream-truth.csv")
     args = parser.parse_args()
@@ -35,13 +37,18 @@ def main() -> int:
 
     truth_path = pathlib.Path(args.truth)
     truth_path.parent.mkdir(parents=True, exist_ok=True)
+    # Customers come from a seeded generator of their own, not the transaction generator's, so adding them (AI-13) left
+    # every transaction - and everything measured on the stream - exactly as it was.
+    customers = random.Random(args.seed)
     with truth_path.open("w", newline="", encoding="utf-8") as truth:
         writer = csv.writer(truth)
         writer.writerow(["transaction_id", "is_fraud"])
         for features, label in zip(frame.to_dict(orient="records"), labels):
             transaction_id = str(uuid.uuid4())
+            customer_id = f"cust-{customers.randrange(args.customers):04d}"
             producer.produce("transactions", key=transaction_id,
-                             value=json.dumps({"transaction_id": transaction_id, "features": features}),
+                             value=json.dumps({"transaction_id": transaction_id, "customer_id": customer_id,
+                                               "features": features}),
                              on_delivery=lambda error, _: failures.append(error) if error else None)
             writer.writerow([transaction_id, int(label)])
             producer.poll(0)

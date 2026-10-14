@@ -1,6 +1,6 @@
 """
-Opens an investigation case for every declined transaction, and for every approval scoring at or above the review
-threshold (AI-07).
+Records every scored transaction as evidence (AI-13), and opens an investigation case for every declined transaction and
+every approval scoring at or above the review threshold (AI-07).
 
     python -m services.cases.opener --threshold 40
 
@@ -46,7 +46,7 @@ def main() -> int:
 
     consumer.subscribe([SCORED], on_assign=assigned)
 
-    opened = already_open = below = unreadable = 0
+    recorded = opened = already_open = below = unreadable = 0
     with psycopg.connect(args.database, autocommit=True) as db:
         try:
             while not args.exit_when_idle or last_outcome is None or time.monotonic() - last_outcome < args.exit_when_idle:
@@ -61,17 +61,25 @@ def main() -> int:
                 last_outcome = time.monotonic()
                 try:
                     outcome = json.loads(message.value())
-                    if outcome["decision"] != "DECLINE" and outcome["score"] < args.threshold:
-                        below += 1
-                    else:
-                        # Idempotent by transaction id: a replayed outcome finds its case already there and adds nothing.
-                        inserted = db.execute(
-                            "INSERT INTO cases (transaction_id, score, decision, reasons) VALUES (%s, %s, %s, %s)"
-                            " ON CONFLICT (transaction_id) DO NOTHING",
-                            (outcome["transaction_id"], outcome["score"], outcome["decision"],
+                    # The transaction and its case, if it earns one, are written together or not at all. Both inserts are
+                    # idempotent by transaction id, so a replayed outcome adds nothing.
+                    with db.transaction():
+                        recorded += db.execute(
+                            "INSERT INTO transactions (transaction_id, customer_id, features, score, decision, reasons)"
+                            " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (transaction_id) DO NOTHING",
+                            (outcome["transaction_id"], outcome.get("customer_id"),
+                             json.dumps(outcome.get("features") or {}), outcome["score"], outcome["decision"],
                              json.dumps(outcome["reasons"]))).rowcount
-                        opened += inserted
-                        already_open += 1 - inserted
+                        if outcome["decision"] != "DECLINE" and outcome["score"] < args.threshold:
+                            below += 1
+                        else:
+                            inserted = db.execute(
+                                "INSERT INTO cases (transaction_id, score, decision, reasons) VALUES (%s, %s, %s, %s)"
+                                " ON CONFLICT (transaction_id) DO NOTHING",
+                                (outcome["transaction_id"], outcome["score"], outcome["decision"],
+                                 json.dumps(outcome["reasons"]))).rowcount
+                            opened += inserted
+                            already_open += 1 - inserted
                 except (ValueError, KeyError, TypeError) as bad:
                     # The topic is the scorer's own, so this means a bug upstream; say so and keep the queue moving.
                     unreadable += 1
@@ -85,7 +93,8 @@ def main() -> int:
         finally:
             consumer.close()
 
-    print(f"opened {opened} cases; {already_open} were already open; {below} approvals below the threshold of {args.threshold}; "
+    print(f"recorded {recorded} transactions; opened {opened} cases; {already_open} were already open; "
+          f"{below} approvals below the threshold of {args.threshold}; "
           f"{unreadable} unreadable")
     return 0
 

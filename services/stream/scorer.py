@@ -79,7 +79,11 @@ def main() -> int:
                 started = time.perf_counter()
                 outcome = score(ScoreRequest(**event["features"]))
                 timings.append(time.perf_counter() - started)
-                topic, value = SCORED, {"transaction_id": event["transaction_id"], **outcome.model_dump()}
+                # The outcome carries its transaction, so whatever keeps the evidence (AI-13) never has to read the
+                # source topic a second time.
+                topic, value = SCORED, {"transaction_id": event["transaction_id"],
+                                        "customer_id": event.get("customer_id"), "features": event["features"],
+                                        **outcome.model_dump()}
             except (ValueError, KeyError, TypeError) as bad:  # malformed JSON and failed validation are ValueErrors
                 rejected += 1
                 topic, value = REJECTED, {"error": str(bad)[:500], "event": message.value().decode("utf-8", "replace")}
