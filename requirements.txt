@@ -5,7 +5,8 @@ pandas==2.2.3
 numpy==2.2.1
 fastapi==0.115.6
 uvicorn==0.34.0
-pydantic==2.10.4
+# Raised from 2.10.4 for the MCP SDK (AI-14), which needs 2.12 or later.
+pydantic==2.13.5
 joblib==1.4.2
 # Streaming scoring (AI-06). librdkafka underneath, with prebuilt wheels - nothing to compile on Windows.
 confluent-kafka==2.15.1
@@ -13,3 +14,5 @@ confluent-kafka==2.15.1
 psycopg[binary]==3.3.5
 # Scoring time and counts for Prometheus (AI-19).
 prometheus-client==0.26.0
+# The investigation tools over MCP (AI-14).
+mcp==2.2.0
