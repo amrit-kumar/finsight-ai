@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 13 of 22 features working** (AI-01 … AI-07, AI-11, AI-13 … AI-16, AI-18). Model trained and served — see
+> **Status: 14 of 22 features working** (AI-01 … AI-08, AI-11, AI-13 … AI-16, AI-18). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -117,7 +117,7 @@ never something that runs up a bill by accident.
 | AI-05 | Model serving | ✅ done | FastAPI `/score` on :8000 |
 | AI-06 | Streaming scoring — consume transactions, score in flight | ✅ done | **2,000 of 2,000 scored across a hard-killed scorer: none lost, 1 replayed; 2 malformed events rejected** |
 | AI-07 | Investigation cases — auto-create above threshold | ✅ done | **every decline and near miss (13 of 2,000) opened exactly one case; a full replay opened none twice; served by `/cases`** |
-| AI-08 | Knowledge ingestion — policies, runbooks, documents | ⏳ planned | |
+| AI-08 | Knowledge ingestion — policies, runbooks, documents | ✅ done | **8 synthetic documents chunked by section with citation ids; a phone number redacted and an injected message quarantined on the way in; ingesting again gives identical chunks** |
 | AI-09 | Embeddings + vector search — semantic retrieval | ⏳ planned | |
 | AI-10 | RAG pipeline — retrieve evidence before generation | ⏳ planned | |
 | AI-11 | Explain transaction | ✅ done | plain-language reasons |
@@ -192,9 +192,11 @@ finsight-ai/
 │   ├── api/           FastAPI inference + case API
 │   ├── stream/        Kafka scorer and synthetic transaction producer
 │   ├── cases/         opens investigation cases from the scored stream
+│   ├── knowledge/     chunks the policies and runbooks for retrieval
 │   └── agent/         LangGraph agent, tools, MCP server
 ├── ui/                Angular 22 analyst investigation console
 ├── data/              synthetic datasets (generated, gitignored)
+├── knowledge/         fraud policies, runbooks and forwarded documents (synthetic)
 ├── notebooks/         exploration
 ├── evaluation/        eval sets, results, comparison reports
 ├── compose.yaml       local infrastructure: Kafka, Postgres and Prometheus now; Qdrant joins with its feature
@@ -337,6 +339,17 @@ credential, recommends anything beyond release, hold, escalate or request docume
 ```bash
 python -c "from services.agent.guardrails import redact; print(redact('Paid from DE89 3704 0044 0532 0130 00, contact +44 20 7946 0958'))"
 ```
+
+Knowledge (AI-08): the policies and runbooks an investigation cites, in `knowledge/`, split into chunks by section. Each
+chunk keeps its citation id (`policy-velocity`), title and section; personal data is redacted on the way in, and a chunk
+that reads as instructions to a model is quarantined instead of kept.
+
+```bash
+python -m services.knowledge.ingest
+```
+
+Chunks go to `data/knowledge-chunks.jsonl`, and anything held back to `data/knowledge-quarantine.jsonl` with the rules it
+matched.
 
 | Surface | Address |
 |---|---|

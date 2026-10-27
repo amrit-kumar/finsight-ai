@@ -42,6 +42,7 @@ venv/
 
 # Data & models (synthetic, regenerate with scripts)
 data/*.csv
+data/*.jsonl
 data/*.parquet
 models/*.pkl
 models/*.joblib
