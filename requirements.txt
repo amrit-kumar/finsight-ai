@@ -16,3 +16,6 @@ psycopg[binary]==3.3.5
 prometheus-client==0.26.0
 # The investigation tools over MCP (AI-14).
 mcp==2.2.0
+# Vector search over the knowledge chunks (AI-09): Qdrant's client, and fastembed to run the embedding model locally.
+qdrant-client==1.19.0
+fastembed==0.8.0

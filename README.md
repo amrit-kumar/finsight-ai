@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 14 of 22 features working** (AI-01 … AI-08, AI-11, AI-13 … AI-16, AI-18). Model trained and served — see
+> **Status: 15 of 22 features working** (AI-01 … AI-09, AI-11, AI-13 … AI-16, AI-18). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -118,7 +118,7 @@ never something that runs up a bill by accident.
 | AI-06 | Streaming scoring — consume transactions, score in flight | ✅ done | **2,000 of 2,000 scored across a hard-killed scorer: none lost, 1 replayed; 2 malformed events rejected** |
 | AI-07 | Investigation cases — auto-create above threshold | ✅ done | **every decline and near miss (13 of 2,000) opened exactly one case; a full replay opened none twice; served by `/cases`** |
 | AI-08 | Knowledge ingestion — policies, runbooks, documents | ✅ done | **8 synthetic documents chunked by section with citation ids; a phone number redacted and an injected message quarantined on the way in; ingesting again gives identical chunks** |
-| AI-09 | Embeddings + vector search — semantic retrieval | ⏳ planned | |
+| AI-09 | Embeddings + vector search — semantic retrieval | ✅ done | **25 chunks in Qdrant, embedded on this machine; the right source first for 11 of 12 test queries and in the top three for all 12, at a median of 18.9 ms a search** |
 | AI-10 | RAG pipeline — retrieve evidence before generation | ⏳ planned | |
 | AI-11 | Explain transaction | ✅ done | plain-language reasons |
 | AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
@@ -192,18 +192,17 @@ finsight-ai/
 │   ├── api/           FastAPI inference + case API
 │   ├── stream/        Kafka scorer and synthetic transaction producer
 │   ├── cases/         opens investigation cases from the scored stream
-│   ├── knowledge/     chunks the policies and runbooks for retrieval
+│   ├── knowledge/     chunks, embeds and searches the policies and runbooks
 │   └── agent/         LangGraph agent, tools, MCP server
 ├── ui/                Angular 22 analyst investigation console
 ├── data/              synthetic datasets (generated, gitignored)
 ├── knowledge/         fraud policies, runbooks and forwarded documents (synthetic)
 ├── notebooks/         exploration
 ├── evaluation/        eval sets, results, comparison reports
-├── compose.yaml       local infrastructure: Kafka, Postgres and Prometheus now; Qdrant joins with its feature
+├── compose.yaml       local infrastructure: Kafka, Postgres, Prometheus and Qdrant
 ├── infra/
 │   ├── postgres/      the cases schema, run on the database's first start
-│   ├── prometheus/    scrape configuration for the API and the scorer
-│   └── qdrant/        collection config
+│   └── prometheus/    scrape configuration for the API and the scorer
 ├── postman/           collection + local environment
 ├── docs/
 │   ├── adr/  diagrams/
@@ -351,6 +350,27 @@ python -m services.knowledge.ingest
 Chunks go to `data/knowledge-chunks.jsonl`, and anything held back to `data/knowledge-quarantine.jsonl` with the rules it
 matched.
 
+Vector search (AI-09): Qdrant from the same compose file, and the chunks embedded on this machine by
+`BAAI/bge-small-en-v1.5` through fastembed - a quantised ONNX model of about 64 MB, downloaded to fastembed's cache on
+first use.
+
+```bash
+docker compose up -d qdrant
+```
+
+```bash
+python -m services.knowledge.index
+```
+
+```bash
+python -m services.knowledge.index --search "6 transactions in the last hour" --kind policy
+```
+
+Building again from the same chunks changes nothing, and a chunk no longer among them leaves the index. `--kind` keeps a
+search to policies, runbooks or forwarded messages. Measured locally on 12 queries - seven reworded questions and the
+scoring API's five kinds of reason: the right source first for 11 and in the top three for all 12, at a median of 18.9 ms
+a search, embedding the query included.
+
 | Surface | Address |
 |---|---|
 | Scoring API | http://localhost:8000 |
@@ -359,6 +379,7 @@ matched.
 | Postgres, this machine only | 127.0.0.1:5435 |
 | Case queue | http://localhost:8000/cases |
 | Prometheus | http://localhost:9095 |
+| Qdrant, this machine only | http://127.0.0.1:6333 |
 
 ## Demo credentials
 

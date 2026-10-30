@@ -64,7 +64,7 @@ def ingest(source: pathlib.Path) -> tuple[list[dict], list[dict]]:
         for section, body in found:
             for number, piece in enumerate(pieces(body)):
                 text, removed = redact(piece)
-                chunk = {"id": f"{cite}#{slug(section)}-{number}", "source": cite,
+                chunk = {"id": f"{cite}#{slug(section)}-{number}", "source": cite, "kind": cite.split("-")[0],
                          "path": path.relative_to(source).as_posix(), "title": title, "section": section,
                          "text": text, "redacted": removed}
                 screening = screen_document(piece, cite)
