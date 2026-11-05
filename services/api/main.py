@@ -21,6 +21,9 @@ from fastapi import FastAPI, HTTPException, Query, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
+
+from services.knowledge import rag
 
 MODEL_PATH = pathlib.Path("models/fraud.joblib")
 # The compose database's synthetic local login by default; anywhere else, FINSIGHT_DB says where the cases live. The
@@ -164,6 +167,17 @@ def case(case_id: int) -> dict:
     if row is None:
         raise HTTPException(404, f"no case {case_id}")
     return row
+
+
+@app.get("/cases/{case_id}/evidence")
+def case_evidence(case_id: int) -> dict:
+    """Retrieval before generation (AI-10): the policy passages this case's reasons rest on, and the prompt a model will
+    be given - or a refusal, when no policy speaks to them."""
+    found = case(case_id)
+    try:
+        return {"case_id": case_id, **rag.gather(found["reasons"])}
+    except (ResponseHandlingException, UnexpectedResponse) as down:  # Qdrant not running, or the index never built
+        raise HTTPException(503, "the knowledge index is unavailable") from down
 
 
 # Human review (AI-15): each action moves a case only from the statuses listed. Anything else is refused, not repaired.

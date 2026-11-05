@@ -119,7 +119,7 @@ never something that runs up a bill by accident.
 | AI-07 | Investigation cases — auto-create above threshold | ✅ done | **every decline and near miss (13 of 2,000) opened exactly one case; a full replay opened none twice; served by `/cases`** |
 | AI-08 | Knowledge ingestion — policies, runbooks, documents | ✅ done | **8 synthetic documents chunked by section with citation ids; a phone number redacted and an injected message quarantined on the way in; ingesting again gives identical chunks** |
 | AI-09 | Embeddings + vector search — semantic retrieval | ✅ done | **25 chunks in Qdrant, embedded on this machine; the right source first for 11 of 12 test queries and in the top three for all 12, at a median of 18.9 ms a search** |
-| AI-10 | RAG pipeline — retrieve evidence before generation | ⏳ planned | |
+| AI-10 | RAG pipeline — retrieve evidence before generation | 🚧 in progress | **retrieval half working: a real case's three reasons each matched to its policy, an uncovered reason listed as unexplained, no evidence refused, a poisoned passage dropped before the prompt; generation waits for a local model** |
 | AI-11 | Explain transaction | ✅ done | plain-language reasons |
 | AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
 | AI-13 | Tool calling — transaction / customer / risk lookup | ✅ done | **transaction, customer and risk lookups over every scored transaction, called with real and unknown ids; a what-if moved a 100 to a 19** |
@@ -370,6 +370,18 @@ Building again from the same chunks changes nothing, and a chunk no longer among
 search to policies, runbooks or forwarded messages. Measured locally on 12 queries - seven reworded questions and the
 scoring API's five kinds of reason: the right source first for 11 and in the top three for all 12, at a median of 18.9 ms
 a search, embedding the query included.
+
+Evidence before generation (AI-10): for a case, the policy and runbook passages its reasons rest on - above a similarity
+floor of 0.6, two a reason at most - and the prompt a model will be given, with the evidence screened again for
+instructions and personal data redacted. A reason no passage speaks to is listed as unexplained, and a case with no
+evidence at all gets a refusal instead of a prompt. Only this endpoint needs Qdrant.
+
+```bash
+curl 127.0.0.1:8000/cases/1/evidence
+```
+
+Nothing writes the explanation yet: that waits for a local model. Measured locally on 7 cases, with the embedding model
+loaded: a median of 102 ms for a case's evidence.
 
 | Surface | Address |
 |---|---|
