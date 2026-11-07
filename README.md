@@ -126,7 +126,7 @@ never something that runs up a bill by accident.
 | AI-14 | MCP integration — expose investigation tools | ✅ done | **an MCP client launched the server over stdio, listed its 3 tools and called each; a call missing its argument came back as a tool error** |
 | AI-15 | Human review — approve / reject / escalate | ✅ done | **every decision recorded with who and why; moves off the allowed paths refused (409); two reviewers at once: one succeeds, one is refused** |
 | AI-16 | Guardrails — prompt injection, PII, unsafe output | ✅ done | **rule-based, checked against planted inputs: injected documents refused, personal data redacted (Luhn and IBAN checked), unsafe or ungrounded output stopped; grounded text passes** |
-| AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | ⏳ planned | |
+| AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | 🚧 in progress | **retrieval half working: 34 fixed questions; the right document first for 26 of 30, mean reciprocal rank 0.919; evidence for all 30 and for none of the 4 off-topic; faithfulness and groundedness wait for generated text** |
 | AI-18 | Feedback loop — analyst decisions captured for evaluation | ✅ done | **closed cases exported as labelled rows beside the model's score; a decline the analyst approved counts as a false alarm; open and escalated cases left out** |
 | AI-19 | Cost / latency telemetry — tokens, model latency, request cost | 🚧 in progress | **scoring time and counts from the API and the scorer, read back through Prometheus; its median within 1.3 ms of the scorer's exact one. Tokens and cost need an LLM** |
 | AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
@@ -382,6 +382,17 @@ curl 127.0.0.1:8000/cases/1/evidence
 
 Nothing writes the explanation yet: that waits for a local model. Measured locally on 7 cases, with the embedding model
 loaded: a median of 102 ms for a case's evidence.
+
+Retrieval evaluation (AI-17): a fixed set of 34 questions - 30 the knowledge answers, each with the document that answers
+it, and 4 it does not - run against the index, with the results written to `evaluation/retrieval-results.json`.
+
+```bash
+python -m services.knowledge.evaluate
+```
+
+Measured locally: the right document first for 26 of 30 questions and in the top three for 29, mean reciprocal rank
+0.919. Every answerable question got evidence above the floor and no unanswerable one did; 46 of the 58 passages kept
+came from a right document. Faithfulness and groundedness of generated explanations join this once a model writes them.
 
 | Surface | Address |
 |---|---|

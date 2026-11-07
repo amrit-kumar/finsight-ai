@@ -1,0 +1,43 @@
+[
+  {"query": "6 transactions in the last hour", "sources": ["policy-velocity"]},
+  {"query": "11 transactions in the last hour", "sources": ["policy-velocity"]},
+  {"query": "lots of small payments on one card within a few minutes", "sources": ["policy-velocity"]},
+  {"query": "a burst of declined attempts at different shops", "sources": ["policy-velocity"]},
+  {"query": "a family sharing a card at a concert set off the alert", "sources": ["policy-velocity"]},
+
+  {"query": "480km from the customer's usual location", "sources": ["policy-geo-anomaly"]},
+  {"query": "1096km from the customer's usual location", "sources": ["policy-geo-anomaly"]},
+  {"query": "a payment in another country shortly after one in the customer's own city", "sources": ["policy-geo-anomaly"]},
+  {"query": "the customer told us they are travelling abroad", "sources": ["policy-geo-anomaly", "runbook-release"]},
+  {"query": "which phone number should I use to reach the customer", "sources": ["policy-geo-anomaly", "runbook-hold-and-request-documents"]},
+
+  {"query": "amount is 4.8 standard deviations above normal", "sources": ["policy-high-value"]},
+  {"query": "amount is 2.3 standard deviations above normal", "sources": ["policy-high-value"]},
+  {"query": "an unusually expensive order compared with the customer's normal shopping", "sources": ["policy-high-value"]},
+  {"query": "a big purchase straight after several tiny ones", "sources": ["policy-high-value", "policy-velocity"]},
+  {"query": "what paperwork shows a large purchase is genuine", "sources": ["policy-high-value"]},
+
+  {"query": "account is only 12 days old", "sources": ["policy-new-device-and-young-account"]},
+  {"query": "account is only 45 days old", "sources": ["policy-new-device-and-young-account"]},
+  {"query": "first time this device has been seen", "sources": ["policy-new-device-and-young-account"]},
+  {"query": "a login from a phone we have never seen, on an account opened last month", "sources": ["policy-new-device-and-young-account"]},
+  {"query": "the customer has just bought a new phone", "sources": ["policy-new-device-and-young-account"]},
+  {"query": "accounts opened with stolen identities to move money", "sources": ["policy-new-device-and-young-account"]},
+
+  {"query": "the caller is pressuring us to unblock the payment right away", "sources": ["runbook-release"]},
+  {"query": "when can a held transaction be let through", "sources": ["runbook-release"]},
+  {"query": "what to record when approving a case", "sources": ["runbook-release", "runbook-hold-and-request-documents"]},
+
+  {"query": "what goes in the hand-over when a case is passed to someone more senior", "sources": ["runbook-escalation"]},
+  {"query": "can the analyst who escalated a case also close it", "sources": ["runbook-escalation"]},
+  {"query": "signs of organised fraud that need a second opinion", "sources": ["runbook-escalation"]},
+
+  {"query": "what must be written down every time a payment is held", "sources": ["runbook-hold-and-request-documents"]},
+  {"query": "steps for freezing a payment and asking the customer for proof", "sources": ["runbook-hold-and-request-documents"]},
+  {"query": "when should a transaction be put on hold", "sources": ["runbook-hold-and-request-documents"]},
+
+  {"query": "what is the capital of australia", "sources": []},
+  {"query": "how do I reset my router", "sources": []},
+  {"query": "a recipe for banana bread", "sources": []},
+  {"query": "who won the football match last night", "sources": []}
+]

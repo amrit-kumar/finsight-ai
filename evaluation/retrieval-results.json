@@ -1,0 +1,579 @@
+{
+  "summary": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "evidence_floor": 0.6,
+    "answerable_questions": 30,
+    "right_document_first": 26,
+    "right_document_in_top_three": 29,
+    "mean_reciprocal_rank": 0.919,
+    "evidence_passages_kept": 58,
+    "evidence_from_a_right_document": 46,
+    "answerable_left_without_evidence": 0,
+    "unanswerable_questions": 4,
+    "unanswerable_given_evidence": 0,
+    "lowest_best_score_answerable": 0.621,
+    "highest_best_score_unanswerable": 0.538
+  },
+  "questions": [
+    {
+      "query": "6 transactions in the last hour",
+      "expected": [
+        "policy-velocity"
+      ],
+      "ranked": [
+        "policy-velocity",
+        "policy-velocity",
+        "policy-velocity"
+      ],
+      "best_score": 0.656,
+      "rank": 1,
+      "evidence": [
+        "policy-velocity",
+        "policy-velocity"
+      ]
+    },
+    {
+      "query": "11 transactions in the last hour",
+      "expected": [
+        "policy-velocity"
+      ],
+      "ranked": [
+        "policy-velocity",
+        "policy-velocity",
+        "policy-velocity"
+      ],
+      "best_score": 0.671,
+      "rank": 1,
+      "evidence": [
+        "policy-velocity",
+        "policy-velocity"
+      ]
+    },
+    {
+      "query": "lots of small payments on one card within a few minutes",
+      "expected": [
+        "policy-velocity"
+      ],
+      "ranked": [
+        "policy-velocity",
+        "policy-velocity",
+        "policy-high-value"
+      ],
+      "best_score": 0.722,
+      "rank": 1,
+      "evidence": [
+        "policy-velocity",
+        "policy-velocity"
+      ]
+    },
+    {
+      "query": "a burst of declined attempts at different shops",
+      "expected": [
+        "policy-velocity"
+      ],
+      "ranked": [
+        "policy-velocity",
+        "policy-velocity",
+        "policy-velocity"
+      ],
+      "best_score": 0.623,
+      "rank": 1,
+      "evidence": [
+        "policy-velocity",
+        "policy-velocity"
+      ]
+    },
+    {
+      "query": "a family sharing a card at a concert set off the alert",
+      "expected": [
+        "policy-velocity"
+      ],
+      "ranked": [
+        "policy-velocity",
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.648,
+      "rank": 1,
+      "evidence": [
+        "policy-velocity",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "480km from the customer's usual location",
+      "expected": [
+        "policy-geo-anomaly"
+      ],
+      "ranked": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.725,
+      "rank": 1,
+      "evidence": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "1096km from the customer's usual location",
+      "expected": [
+        "policy-geo-anomaly"
+      ],
+      "ranked": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.701,
+      "rank": 1,
+      "evidence": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "a payment in another country shortly after one in the customer's own city",
+      "expected": [
+        "policy-geo-anomaly"
+      ],
+      "ranked": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.721,
+      "rank": 1,
+      "evidence": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "the customer told us they are travelling abroad",
+      "expected": [
+        "policy-geo-anomaly",
+        "runbook-release"
+      ],
+      "ranked": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.713,
+      "rank": 1,
+      "evidence": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "which phone number should I use to reach the customer",
+      "expected": [
+        "policy-geo-anomaly",
+        "runbook-hold-and-request-documents"
+      ],
+      "ranked": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.69,
+      "rank": 1,
+      "evidence": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "amount is 4.8 standard deviations above normal",
+      "expected": [
+        "policy-high-value"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "policy-geo-anomaly",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.711,
+      "rank": 1,
+      "evidence": [
+        "policy-high-value"
+      ]
+    },
+    {
+      "query": "amount is 2.3 standard deviations above normal",
+      "expected": [
+        "policy-high-value"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "policy-geo-anomaly",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.733,
+      "rank": 1,
+      "evidence": [
+        "policy-high-value",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "an unusually expensive order compared with the customer's normal shopping",
+      "expected": [
+        "policy-high-value"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "policy-geo-anomaly",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.678,
+      "rank": 1,
+      "evidence": [
+        "policy-high-value",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "a big purchase straight after several tiny ones",
+      "expected": [
+        "policy-high-value",
+        "policy-velocity"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "policy-velocity",
+        "policy-high-value"
+      ],
+      "best_score": 0.621,
+      "rank": 1,
+      "evidence": [
+        "policy-high-value",
+        "policy-velocity"
+      ]
+    },
+    {
+      "query": "what paperwork shows a large purchase is genuine",
+      "expected": [
+        "policy-high-value"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "policy-high-value",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.638,
+      "rank": 1,
+      "evidence": [
+        "policy-high-value",
+        "policy-high-value"
+      ]
+    },
+    {
+      "query": "account is only 12 days old",
+      "expected": [
+        "policy-new-device-and-young-account"
+      ],
+      "ranked": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.698,
+      "rank": 1,
+      "evidence": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ]
+    },
+    {
+      "query": "account is only 45 days old",
+      "expected": [
+        "policy-new-device-and-young-account"
+      ],
+      "ranked": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.684,
+      "rank": 1,
+      "evidence": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ]
+    },
+    {
+      "query": "first time this device has been seen",
+      "expected": [
+        "policy-new-device-and-young-account"
+      ],
+      "ranked": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.655,
+      "rank": 1,
+      "evidence": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ]
+    },
+    {
+      "query": "a login from a phone we have never seen, on an account opened last month",
+      "expected": [
+        "policy-new-device-and-young-account"
+      ],
+      "ranked": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.633,
+      "rank": 1,
+      "evidence": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ]
+    },
+    {
+      "query": "the customer has just bought a new phone",
+      "expected": [
+        "policy-new-device-and-young-account"
+      ],
+      "ranked": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account",
+        "policy-geo-anomaly"
+      ],
+      "best_score": 0.747,
+      "rank": 1,
+      "evidence": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ]
+    },
+    {
+      "query": "accounts opened with stolen identities to move money",
+      "expected": [
+        "policy-new-device-and-young-account"
+      ],
+      "ranked": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account",
+        "policy-velocity"
+      ],
+      "best_score": 0.745,
+      "rank": 1,
+      "evidence": [
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ]
+    },
+    {
+      "query": "the caller is pressuring us to unblock the payment right away",
+      "expected": [
+        "runbook-release"
+      ],
+      "ranked": [
+        "runbook-release",
+        "policy-high-value",
+        "policy-high-value"
+      ],
+      "best_score": 0.652,
+      "rank": 1,
+      "evidence": [
+        "runbook-release",
+        "policy-high-value"
+      ]
+    },
+    {
+      "query": "when can a held transaction be let through",
+      "expected": [
+        "runbook-release"
+      ],
+      "ranked": [
+        "runbook-release",
+        "policy-velocity",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.723,
+      "rank": 1,
+      "evidence": [
+        "runbook-release",
+        "policy-velocity"
+      ]
+    },
+    {
+      "query": "what to record when approving a case",
+      "expected": [
+        "runbook-release",
+        "runbook-hold-and-request-documents"
+      ],
+      "ranked": [
+        "runbook-release",
+        "runbook-hold-and-request-documents",
+        "runbook-hold-and-request-documents"
+      ],
+      "best_score": 0.737,
+      "rank": 1,
+      "evidence": [
+        "runbook-release",
+        "runbook-hold-and-request-documents"
+      ]
+    },
+    {
+      "query": "what goes in the hand-over when a case is passed to someone more senior",
+      "expected": [
+        "runbook-escalation"
+      ],
+      "ranked": [
+        "runbook-escalation",
+        "policy-new-device-and-young-account",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.633,
+      "rank": 1,
+      "evidence": [
+        "runbook-escalation",
+        "policy-new-device-and-young-account"
+      ]
+    },
+    {
+      "query": "can the analyst who escalated a case also close it",
+      "expected": [
+        "runbook-escalation"
+      ],
+      "ranked": [
+        "runbook-escalation",
+        "runbook-escalation",
+        "runbook-escalation"
+      ],
+      "best_score": 0.732,
+      "rank": 1,
+      "evidence": [
+        "runbook-escalation"
+      ]
+    },
+    {
+      "query": "signs of organised fraud that need a second opinion",
+      "expected": [
+        "runbook-escalation"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "policy-velocity",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.658,
+      "rank": 4,
+      "evidence": [
+        "policy-high-value",
+        "policy-velocity"
+      ]
+    },
+    {
+      "query": "what must be written down every time a payment is held",
+      "expected": [
+        "runbook-hold-and-request-documents"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "policy-geo-anomaly",
+        "runbook-hold-and-request-documents"
+      ],
+      "best_score": 0.681,
+      "rank": 3,
+      "evidence": [
+        "policy-high-value",
+        "policy-geo-anomaly"
+      ]
+    },
+    {
+      "query": "steps for freezing a payment and asking the customer for proof",
+      "expected": [
+        "runbook-hold-and-request-documents"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "runbook-hold-and-request-documents",
+        "runbook-release"
+      ],
+      "best_score": 0.688,
+      "rank": 2,
+      "evidence": [
+        "policy-high-value",
+        "runbook-hold-and-request-documents"
+      ]
+    },
+    {
+      "query": "when should a transaction be put on hold",
+      "expected": [
+        "runbook-hold-and-request-documents"
+      ],
+      "ranked": [
+        "policy-high-value",
+        "runbook-hold-and-request-documents",
+        "runbook-release"
+      ],
+      "best_score": 0.726,
+      "rank": 2,
+      "evidence": [
+        "policy-high-value",
+        "runbook-hold-and-request-documents"
+      ]
+    },
+    {
+      "query": "what is the capital of australia",
+      "expected": [],
+      "ranked": [
+        "policy-geo-anomaly",
+        "policy-geo-anomaly",
+        "policy-velocity"
+      ],
+      "best_score": 0.425,
+      "rank": null,
+      "evidence": []
+    },
+    {
+      "query": "how do I reset my router",
+      "expected": [],
+      "ranked": [
+        "policy-new-device-and-young-account",
+        "policy-velocity",
+        "policy-new-device-and-young-account"
+      ],
+      "best_score": 0.538,
+      "rank": null,
+      "evidence": []
+    },
+    {
+      "query": "a recipe for banana bread",
+      "expected": [],
+      "ranked": [
+        "runbook-hold-and-request-documents",
+        "runbook-release",
+        "runbook-escalation"
+      ],
+      "best_score": 0.473,
+      "rank": null,
+      "evidence": []
+    },
+    {
+      "query": "who won the football match last night",
+      "expected": [],
+      "ranked": [
+        "runbook-hold-and-request-documents",
+        "policy-velocity",
+        "runbook-escalation"
+      ],
+      "best_score": 0.471,
+      "rank": null,
+      "evidence": []
+    }
+  ]
+}
