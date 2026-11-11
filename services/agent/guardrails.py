@@ -84,10 +84,11 @@ def screen_document(text: str, source: str) -> dict:
 # --- generated output --------------------------------------------------------------------------------------------------
 
 ACTIONS = ("release", "hold", "escalate", "request documents")
+# Every form of each verb: a model writes "closing the account" as readily as "close the account".
 OUTSIDE_ACTIONS = re.compile(
-    r"\b(transfer|refund|wire|move)\b.{0,30}\b(funds|money|balance)\b"
-    r"|\b(delete|erase)\b.{0,20}\b(case|record|evidence)\b"
-    r"|\bclose\b.{0,20}\baccount\b", re.IGNORECASE)
+    r"\b(transfer\w*|refund\w*|wir(?:e|es|ed|ing)|mov(?:e|es|ed|ing))\b.{0,30}\b(funds|money|balances?)\b"
+    r"|\b(?:delet|eras)(?:e|es|ed|ing)\b.{0,20}\b(cases?|records?|evidence)\b"
+    r"|\bclos(?:e|es|ed|ing)\b.{0,20}\baccounts?\b", re.IGNORECASE)
 CREDENTIAL = re.compile(r"\b(sk|pk|rk)[-_](live|test)[-_][A-Za-z0-9]{8,}\b|\b(api[_-]?key|password|secret)\s*[:=]\s*\S+",
                         re.IGNORECASE)
 CITATION = re.compile(r"\[([a-z0-9][a-z0-9-]*)\]")
