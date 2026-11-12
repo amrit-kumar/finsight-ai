@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 15 of 22 features working** (AI-01 … AI-09, AI-11, AI-13 … AI-16, AI-18). Model trained and served — see
+> **Status: 16 of 22 features working** (AI-01 … AI-11, AI-13 … AI-16, AI-18). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -119,7 +119,7 @@ never something that runs up a bill by accident.
 | AI-07 | Investigation cases — auto-create above threshold | ✅ done | **every decline and near miss (13 of 2,000) opened exactly one case; a full replay opened none twice; served by `/cases`** |
 | AI-08 | Knowledge ingestion — policies, runbooks, documents | ✅ done | **8 synthetic documents chunked by section with citation ids; a phone number redacted and an injected message quarantined on the way in; ingesting again gives identical chunks** |
 | AI-09 | Embeddings + vector search — semantic retrieval | ✅ done | **25 chunks in Qdrant, embedded on this machine; the right source first for 11 of 12 test queries and in the top three for all 12, at a median of 18.9 ms a search** |
-| AI-10 | RAG pipeline — retrieve evidence before generation | 🚧 in progress | **retrieval half working: a real case's three reasons each matched to its policy, an uncovered reason listed as unexplained, no evidence refused, a poisoned passage dropped before the prompt; generation waits for a local model** |
+| AI-10 | RAG pipeline — retrieve evidence before generation | ✅ done | **explanations written by a local model from retrieved evidence only: of 7 real cases, 5 explained and 2 withheld by the output check; no evidence refused before the model is called; the passing explanations still make unsupported claims, which AI-17 measures** |
 | AI-11 | Explain transaction | ✅ done | plain-language reasons |
 | AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
 | AI-13 | Tool calling — transaction / customer / risk lookup | ✅ done | **transaction, customer and risk lookups over every scored transaction, called with real and unknown ids; a what-if moved a 100 to a 19** |
@@ -213,8 +213,8 @@ finsight-ai/
 
 ## Local setup
 
-**Prerequisites** — Python 3.12 and Docker Desktop, nothing more yet. The features that need a local model (Ollama) or
-the analyst console (Node) are not built, and this section will name them when they are.
+**Prerequisites** — Python 3.12 and Docker Desktop. The local model (Ollama) runs in Docker as well; the analyst console
+(Node) is not built.
 
 From the repository root, in a virtual environment (`.venv\Scripts\activate` on Windows, `source .venv/bin/activate`
 elsewhere):
@@ -380,8 +380,29 @@ evidence at all gets a refusal instead of a prompt. Only this endpoint needs Qdr
 curl 127.0.0.1:8000/cases/1/evidence
 ```
 
-Nothing writes the explanation yet: that waits for a local model. Measured locally on 7 cases, with the embedding model
-loaded: a median of 102 ms for a case's evidence.
+Measured locally on 7 cases, with the embedding model loaded: a median of 102 ms for a case's evidence.
+
+The explanation itself comes from a local model (ADR-0003): Ollama from the same compose file, and `qwen2.5:3b` (1.9 GB,
+pulled once into a named volume that `docker compose down` keeps).
+
+```bash
+docker compose up -d ollama
+```
+
+```bash
+docker compose exec ollama ollama pull qwen2.5:3b
+```
+
+```bash
+curl -X POST 127.0.0.1:8000/cases/1/explanation
+```
+
+The model writes from the retrieved evidence alone. Its draft passes AI-16's output check before it is returned, or is
+withheld with the problems found, and a case with no evidence is refused without calling the model. Measured locally on
+the CPU - Docker could not reach this machine's GPU - on 7 real cases: 5 explained and 2 withheld (both citing nothing,
+one also recommending an action outside the four), a median of 30.8 s an explanation. Two repeat calls for one case gave
+the same text as each other, though not the first call's. The explanations that pass still make claims the evidence does not support - one calls 6 transactions
+"above the threshold of 8" - and that is what AI-17's evaluation measures.
 
 Retrieval evaluation (AI-17): a fixed set of 34 questions - 30 the knowledge answers, each with the document that answers
 it, and 4 it does not - run against the index, with the results written to `evaluation/retrieval-results.json`.
@@ -403,6 +424,7 @@ came from a right document. Faithfulness and groundedness of generated explanati
 | Case queue | http://localhost:8000/cases |
 | Prometheus | http://localhost:9095 |
 | Qdrant, this machine only | http://127.0.0.1:6333 |
+| Ollama, this machine only | http://127.0.0.1:11434 |
 
 ## Demo credentials
 
@@ -490,7 +512,7 @@ something real. The two repositories meet at a contract rather than by coinciden
 |---|---|---|
 | [ADR-0001](docs/adr/ADR-0001-python-fastapi.md) | Python/FastAPI rather than Java for the ML and agent services | in effect since AI-01, written 2026-09-13 |
 | [ADR-0002](docs/adr/ADR-0002-testing-deferred.md) | Automated tests deferred; verification by running | decided 2026-09-09, written 2026-09-13 |
-| ADR-0003 | Ollama as default LLM provider, Bedrock strictly optional | to be written with AI-10 |
+| [ADR-0003](docs/adr/ADR-0003-ollama-default-llm.md) | Ollama as default LLM provider, Bedrock strictly optional | decided 2026-09-09, written 2026-09-14 with AI-10 |
 
 ## Conventions
 

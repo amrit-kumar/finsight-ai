@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from services.knowledge import rag
+from services.llm import ollama as llm
 
 MODEL_PATH = pathlib.Path("models/fraud.joblib")
 # The compose database's synthetic local login by default; anywhere else, FINSIGHT_DB says where the cases live. The
@@ -178,6 +179,23 @@ def case_evidence(case_id: int) -> dict:
         return {"case_id": case_id, **rag.gather(found["reasons"])}
     except (ResponseHandlingException, UnexpectedResponse) as down:  # Qdrant not running, or the index never built
         raise HTTPException(503, "the knowledge index is unavailable") from down
+
+
+@app.post("/cases/{case_id}/explanation")
+def case_explanation(case_id: int) -> dict:
+    """The case explained by the local model from its evidence alone (AI-10): refused when there is no evidence, withheld
+    when the explanation fails the output check (AI-16)."""
+    found = case(case_id)
+    try:
+        result = rag.explain(found["reasons"])
+    except (ResponseHandlingException, UnexpectedResponse) as down:
+        raise HTTPException(503, "the knowledge index is unavailable") from down
+    except llm.Unavailable as down:
+        raise HTTPException(503, f"the language model is unavailable: {down}") from down
+
+    outcome = "refused" if result["refusal"] else "explained" if result["explanation"] else "withheld"
+    result.pop("draft")  # a withheld draft stays out of the analyst's sight
+    return {"case_id": case_id, "outcome": outcome, **result}
 
 
 # Human review (AI-15): each action moves a case only from the statuses listed. Anything else is refused, not repaired.

@@ -1,14 +1,16 @@
 """
-Retrieval before generation (AI-10): for a case's reasons, the policy and runbook passages an explanation may rest on,
-screened and assembled into the prompt a model will be given.
+Retrieval-augmented explanation (AI-10): for a case's reasons, the policy and runbook passages an explanation may rest
+on, screened and assembled into a prompt - then the explanation itself, written by the local model from that evidence
+alone and checked before anyone reads it.
 
-Generation is not here yet - it waits for a local model (Ollama). What is settled first is what a model gets to see, and
-when it is not asked at all: a reason no passage speaks to is reported as unexplained, and a case with no evidence gets a
-refusal instead of a prompt, so no model is ever invited to invent a rationale.
+What a model gets to see is settled before it is asked, and so is when it is not asked at all: a reason no passage speaks
+to is reported as unexplained, and a case with no evidence gets a refusal instead of a prompt, so no model is ever invited
+to invent a rationale.
 """
 
-from services.agent.guardrails import ACTIONS, redact, screen_document
+from services.agent.guardrails import ACTIONS, check_output, redact, screen_document
 from services.knowledge.index import search
+from services.llm import ollama as llm
 
 # Measured locally (AI-09): the best passage for each of 13 on-topic queries scored 0.633 or more, and for 3 off-topic
 # queries 0.538 at most.
@@ -66,3 +68,16 @@ def gather(reasons: list[str]) -> dict:
     prompt, _ = redact(prompt)
     return {"explained": explained, "unexplained": unexplained, "evidence": passages, "prompt": prompt,
             "refusal": None}
+
+
+def explain(reasons: list[str], model: str = llm.MODEL) -> dict:
+    """The evidence, and the explanation the local model writes from it. With no evidence the model is never called. A
+    draft that fails AI-16's output check is withheld: `explanation` stays empty and `check` says why. The draft comes
+    back under `draft` for evaluation; the API does not pass it on."""
+    pack = gather(reasons)
+    if pack["refusal"]:
+        return {**pack, "explanation": None, "draft": None, "check": None, "usage": None}
+    reply = llm.chat([{"role": "user", "content": pack["prompt"]}], model=model)
+    check = check_output(reply["content"], {passage["source"] for passage in pack["evidence"]})
+    return {**pack, "explanation": reply["content"] if check["allowed"] else None, "draft": reply["content"],
+            "check": check, "usage": reply["usage"]}

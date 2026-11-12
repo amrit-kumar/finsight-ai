@@ -60,3 +60,15 @@ services:
       QDRANT__TELEMETRY_DISABLED: "true"
     ports:
       - "127.0.0.1:6333:6333"
+
+  ollama:
+    image: ollama/ollama:0.34.0
+    # The local language model: explanations (AI-10) and the investigation agent (AI-12), on the CPU. Models are
+    # gigabytes, so they live in a named volume that `docker compose down` keeps - `down -v` is what deletes them.
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+
+volumes:
+  ollama-models:
