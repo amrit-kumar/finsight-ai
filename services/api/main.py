@@ -41,6 +41,25 @@ SCORING_SECONDS = Histogram("finsight_scoring_seconds", "Time to score one trans
                                      0.25, 0.3, 0.4, 0.5, 1.0))
 SCORED = Counter("finsight_scored_total", "Transactions scored, by decision", ["decision"])
 
+# Language-model calls (AI-19): tokens in and out and time, by model, and what became of each explanation asked for. The
+# buckets are wide on purpose: a local model answers in seconds, and takes longer when it has to load first.
+LLM_TOKENS = Counter("finsight_llm_tokens_total", "Tokens through the language model, by model and direction",
+                     ["model", "direction"])
+LLM_SECONDS = Histogram("finsight_llm_seconds", "Time for one language-model call, loading included", ["model"],
+                        buckets=(0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 64))
+LLM_COST = Counter("finsight_llm_cost_total", "Cost of the calls at FINSIGHT_LLM_PRICE_PER_1K_TOKENS", ["model"])
+EXPLANATIONS = Counter("finsight_explanations_total", "Explanations asked for, by outcome", ["outcome"])
+# A local model has no price per token, so the default is 0; set a hosted model's rate to see what the same calls cost.
+PRICE_PER_1K_TOKENS = float(os.environ.get("FINSIGHT_LLM_PRICE_PER_1K_TOKENS", "0"))
+
+
+def record_llm(usage: dict) -> None:
+    """One language-model call's tokens, time and cost, into the metrics above."""
+    LLM_TOKENS.labels(usage["model"], "prompt").inc(usage["prompt_tokens"])
+    LLM_TOKENS.labels(usage["model"], "completion").inc(usage["completion_tokens"])
+    LLM_SECONDS.labels(usage["model"]).observe(usage["seconds"])
+    LLM_COST.labels(usage["model"]).inc((usage["prompt_tokens"] + usage["completion_tokens"]) / 1000 * PRICE_PER_1K_TOKENS)
+
 app = FastAPI(title="FinSight AI", version="0.1.0")
 
 _bundle: dict | None = None
@@ -184,7 +203,7 @@ def case_evidence(case_id: int) -> dict:
 @app.post("/cases/{case_id}/explanation")
 def case_explanation(case_id: int) -> dict:
     """The case explained by the local model from its evidence alone (AI-10): refused when there is no evidence, withheld
-    when the explanation fails the output check (AI-16)."""
+    when the explanation fails the output check (AI-16). Tokens, time and cost go to Prometheus (AI-19)."""
     found = case(case_id)
     try:
         result = rag.explain(found["reasons"])
@@ -194,6 +213,9 @@ def case_explanation(case_id: int) -> dict:
         raise HTTPException(503, f"the language model is unavailable: {down}") from down
 
     outcome = "refused" if result["refusal"] else "explained" if result["explanation"] else "withheld"
+    EXPLANATIONS.labels(outcome).inc()
+    if result["usage"]:
+        record_llm(result["usage"])
     result.pop("draft")  # a withheld draft stays out of the analyst's sight
     return {"case_id": case_id, "outcome": outcome, **result}
 

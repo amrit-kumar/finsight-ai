@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 16 of 22 features working** (AI-01 … AI-11, AI-13 … AI-16, AI-18). Model trained and served — see
+> **Status: 17 of 22 features working** (AI-01 … AI-11, AI-13 … AI-16, AI-18, AI-19). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -128,7 +128,7 @@ never something that runs up a bill by accident.
 | AI-16 | Guardrails — prompt injection, PII, unsafe output | ✅ done | **rule-based, checked against planted inputs: injected documents refused, personal data redacted (Luhn and IBAN checked), unsafe or ungrounded output stopped; grounded text passes** |
 | AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | 🚧 in progress | **retrieval half working: 34 fixed questions; the right document first for 26 of 30, mean reciprocal rank 0.919; evidence for all 30 and for none of the 4 off-topic; faithfulness and groundedness wait for generated text** |
 | AI-18 | Feedback loop — analyst decisions captured for evaluation | ✅ done | **closed cases exported as labelled rows beside the model's score; a decline the analyst approved counts as a false alarm; open and escalated cases left out** |
-| AI-19 | Cost / latency telemetry — tokens, model latency, request cost | 🚧 in progress | **scoring time and counts from the API and the scorer, read back through Prometheus; its median within 1.3 ms of the scorer's exact one. Tokens and cost need an LLM** |
+| AI-19 | Cost / latency telemetry — tokens, model latency, request cost | ✅ done | **scoring time and counts from the API and the scorer, read back through Prometheus, its median within 1.3 ms of the scorer's exact one; tokens, time and cost for every language-model call, agreeing with the per-call figures** |
 | AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
 | AI-21 | AgentCore deployment — agent runtime, identity, observability (optional) | ⏳ planned | |
 | AI-22 | Model / version comparison — prompts, models, evaluations | 🚧 in progress | **models half: 3 models on the same 12,500 rows, equal on quality, 0.94–40.8 ms per row; the prompts half needs a local LLM** |
@@ -288,8 +288,12 @@ python -m services.stream.scorer --metrics-port 9102
 
 `finsight_scoring_seconds` is the time to score one transaction and `finsight_scored_total` counts decisions, from
 whichever process did the scoring. Measured locally with the API and the scorer scoring at the same time: a median of
-106 ms a transaction, with Prometheus's histogram median within 1.3 ms of the scorer's exact figure. Tokens and cost
-join these once there is a language model to count.
+106 ms a transaction, with Prometheus's histogram median within 1.3 ms of the scorer's exact figure.
+
+For the language model, by model: `finsight_llm_tokens_total` (prompt and completion), `finsight_llm_seconds` and
+`finsight_llm_cost_total`, with `finsight_explanations_total` counting explanations by outcome. Cost stays 0 for a local
+model unless `FINSIGHT_LLM_PRICE_PER_1K_TOKENS` sets a hosted model's rate. Measured locally over 9 explanation calls on
+the CPU: 4,226 prompt and 1,998 completion tokens, a mean of 29.7 s a call.
 
 Review (AI-15): a person decides each case - approve (legitimate), reject (fraud confirmed) or escalate - and says why.
 
