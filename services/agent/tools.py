@@ -2,15 +2,18 @@
 Investigation tools (AI-13): what an investigator - a person or an agent - looks up about a transaction under suspicion.
 
 Each tool is a plain function with typed arguments and a JSON-ready result, so the same code serves the MCP server
-(AI-14) now and a language model's tool calls (AI-12) once there is one. A lookup that finds nothing says so with
-"found": false - never an empty result a caller could mistake for a clean record.
+(AI-14) and the investigation agent's tool calls (AI-12). A lookup that finds nothing says so with "found": false - never
+an empty result a caller could mistake for a clean record.
 """
 
 import psycopg
 from psycopg.rows import dict_row
 from pydantic import ValidationError
 
+from services.agent.guardrails import screen_document
 from services.api.main import DATABASE, ScoreRequest, score
+from services.knowledge import rag
+from services.knowledge.index import search
 
 
 def _db() -> psycopg.Connection:
@@ -71,3 +74,12 @@ def risk_lookup(features: dict) -> dict:
         return {"error": "invalid features",
                 "problems": [f"{'.'.join(map(str, problem['loc']))}: {problem['msg']}" for problem in invalid.errors()]}
     return score(request).model_dump()
+
+
+def policy_search(query: str) -> dict:
+    """The fraud policies and runbooks that speak to a question, closest first, each with the id to cite it by in square
+    brackets, like [policy-velocity]. Only passages above the evidence floor come back; none means nothing applies."""
+    hits = [hit for hit in search(query, 3, rag.KINDS)
+            if hit["score"] >= rag.FLOOR and screen_document(hit["text"], hit["source"])["allowed"]]
+    return {"query": query, "passages": [{"cite": hit["source"], "title": hit["title"], "section": hit["section"],
+                                          "text": hit["text"], "score": hit["score"]} for hit in hits]}

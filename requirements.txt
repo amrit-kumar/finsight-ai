@@ -19,3 +19,6 @@ mcp==2.2.0
 # Vector search over the knowledge chunks (AI-09): Qdrant's client, and fastembed to run the embedding model locally.
 qdrant-client==1.19.0
 fastembed==0.8.0
+# The investigation agent's state machine (AI-12). It brings langchain-core along; the model is still called through
+# FinSight's own Ollama client.
+langgraph==1.2.11

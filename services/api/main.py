@@ -220,6 +220,26 @@ def case_explanation(case_id: int) -> dict:
     return {"case_id": case_id, "outcome": outcome, **result}
 
 
+@app.post("/cases/{case_id}/investigation")
+def case_investigation(case_id: int) -> dict:
+    """The investigation agent on this case (AI-12): every tool call it made, and its cited report with one
+    recommendation - withheld if it fails the output check. The analyst still decides, with POST /cases/{id}/review."""
+    # Imported here rather than at the top: the agent's tools score through this module, so a top-level import is a cycle.
+    from services.agent import investigate
+
+    found = case(case_id)
+    try:
+        result = investigate.run(found)
+    except (ResponseHandlingException, UnexpectedResponse) as down:
+        raise HTTPException(503, "the knowledge index is unavailable") from down
+    except llm.Unavailable as down:
+        raise HTTPException(503, f"the language model is unavailable: {down}") from down
+    for usage in result["calls"]:
+        record_llm(usage)
+    result.pop("draft")  # as with explanations: a withheld report stays out of sight
+    return {"case_id": case_id, **result}
+
+
 # Human review (AI-15): each action moves a case only from the statuses listed. Anything else is refused, not repaired.
 TRANSITIONS = {
     "APPROVE": ("APPROVED", ("OPEN", "ESCALATED")),

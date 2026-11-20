@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 17 of 22 features working** (AI-01 … AI-11, AI-13 … AI-16, AI-18, AI-19). Model trained and served — see
+> **Status: 18 of 22 features working** (AI-01 … AI-16, AI-18, AI-19). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -121,7 +121,7 @@ never something that runs up a bill by accident.
 | AI-09 | Embeddings + vector search — semantic retrieval | ✅ done | **25 chunks in Qdrant, embedded on this machine; the right source first for 11 of 12 test queries and in the top three for all 12, at a median of 18.9 ms a search** |
 | AI-10 | RAG pipeline — retrieve evidence before generation | ✅ done | **explanations written by a local model from retrieved evidence only: of 7 real cases, 5 explained and 2 withheld by the output check; no evidence refused before the model is called; the passing explanations still make unsupported claims, which AI-17 measures** |
 | AI-11 | Explain transaction | ✅ done | plain-language reasons |
-| AI-12 | Investigation agent — searches transactions, history, policies | ⏳ planned | |
+| AI-12 | Investigation agent — searches transactions, history, policies | ✅ done | **a LangGraph agent on two real cases: the transaction, the customer and the policies for every reason gathered first, then a what-if score the model asked for on the real features; one report passed the output check, one was withheld even after a rewrite** |
 | AI-13 | Tool calling — transaction / customer / risk lookup | ✅ done | **transaction, customer and risk lookups over every scored transaction, called with real and unknown ids; a what-if moved a 100 to a 19** |
 | AI-14 | MCP integration — expose investigation tools | ✅ done | **an MCP client launched the server over stdio, listed its 3 tools and called each; a call missing its argument came back as a tool error** |
 | AI-15 | Human review — approve / reject / escalate | ✅ done | **every decision recorded with who and why; moves off the allowed paths refused (409); two reviewers at once: one succeeds, one is refused** |
@@ -407,6 +407,24 @@ the CPU - Docker could not reach this machine's GPU - on 7 real cases: 5 explain
 one also recommending an action outside the four), a median of 30.8 s an explanation. Two repeat calls for one case gave
 the same text as each other, though not the first call's. The explanations that pass still make claims the evidence does not support - one calls 6 transactions
 "above the threshold of 8" - and that is what AI-17's evaluation measures.
+
+The investigation agent (AI-12): a LangGraph state machine for one case. The pipeline gathers the case file - the
+transaction, the customer's history and the policies for each reason - and the model asks for anything more, one tool at
+a time, then writes a cited report with one recommendation. The report passes the output check or is withheld, after one
+chance to fix what the check found; the analyst still decides, with `POST /cases/{id}/review`.
+
+```bash
+python -m services.agent.investigate 1
+```
+
+```bash
+curl -X POST 127.0.0.1:8000/cases/1/investigation
+```
+
+Every tool call comes back with who asked for it, the pipeline or the model. A first version that let the model drive
+every tool guessed a customer id and a set of features instead of reading them, which is why the pipeline gathers them.
+Measured locally on the CPU on two real cases: 181.7 s and 189.4 s in the model; one report passed the output check, and
+the other still cited nothing after its rewrite.
 
 Retrieval evaluation (AI-17): a fixed set of 34 questions - 30 the knowledge answers, each with the document that answers
 it, and 4 it does not - run against the index, with the results written to `evaluation/retrieval-results.json`.
