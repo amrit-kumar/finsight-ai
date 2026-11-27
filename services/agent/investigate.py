@@ -81,7 +81,9 @@ def _run_tool(name: str, arguments: dict, requested_by: str, steps: list[dict], 
     except (KeyError, TypeError, ValueError) as wrong:  # no such tool, or arguments that do not fit it
         result = {"error": f"{name} could not be called with {arguments}: {wrong!r}"}
     if name == "policy_search":
-        sources += [passage["cite"] for passage in result.get("passages", []) if passage["cite"] not in sources]
+        for passage in result.get("passages", []):
+            if passage["cite"] not in sources:  # once each, however many of its passages came back
+                sources.append(passage["cite"])
     content, _ = redact(json.dumps(result, default=str))
     steps.append({"tool": name, "arguments": arguments, "requested_by": requested_by, "result": content[:240]})
     return content
