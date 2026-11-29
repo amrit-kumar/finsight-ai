@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 18 of 22 features working** (AI-01 … AI-16, AI-18, AI-19). Model trained and served — see
+> **Status: 19 of 22 features working** (AI-01 … AI-19). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -126,7 +126,7 @@ never something that runs up a bill by accident.
 | AI-14 | MCP integration — expose investigation tools | ✅ done | **an MCP client launched the server over stdio, listed its 3 tools and called each; a call missing its argument came back as a tool error** |
 | AI-15 | Human review — approve / reject / escalate | ✅ done | **every decision recorded with who and why; moves off the allowed paths refused (409); two reviewers at once: one succeeds, one is refused** |
 | AI-16 | Guardrails — prompt injection, PII, unsafe output | ✅ done | **rule-based, checked against planted inputs: injected documents refused, personal data redacted (Luhn and IBAN checked), unsafe or ungrounded output stopped; grounded text passes** |
-| AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | 🚧 in progress | **retrieval half working: 34 fixed questions; the right document first for 26 of 30, mean reciprocal rank 0.919; evidence for all 30 and for none of the 4 off-topic; faithfulness and groundedness wait for generated text** |
+| AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | ✅ done | **retrieval: the right document first for 26 of 30 fixed questions, evidence for none of 4 off-topic; explanations of 8 fixed cases: 1 refused as expected, 4 passed the output check and 3 were withheld for citing nothing, 14 of 15 reasons mentioned, 28 of 31 claims supported by a judge that is the same 3B model** |
 | AI-18 | Feedback loop — analyst decisions captured for evaluation | ✅ done | **closed cases exported as labelled rows beside the model's score; a decline the analyst approved counts as a false alarm; open and escalated cases left out** |
 | AI-19 | Cost / latency telemetry — tokens, model latency, request cost | ✅ done | **scoring time and counts from the API and the scorer, read back through Prometheus, its median within 1.3 ms of the scorer's exact one; tokens, time and cost for every language-model call, agreeing with the per-call figures** |
 | AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
@@ -435,7 +435,21 @@ python -m services.knowledge.evaluate
 
 Measured locally: the right document first for 26 of 30 questions and in the top three for 29, mean reciprocal rank
 0.919. Every answerable question got evidence above the floor and no unanswerable one did; 46 of the 58 passages kept
-came from a right document. Faithfulness and groundedness of generated explanations join this once a model writes them.
+came from a right document.
+
+The explanations themselves are scored on 8 fixed cases in `evaluation/explanation-cases.json`, with the results in
+`evaluation/explanation-results.json`: citations counted per paragraph or list item, coverage by rule - does the
+explanation mention each reason - and faithfulness by a model judging each claim against the reasons and the evidence.
+
+```bash
+python -m services.knowledge.evaluate_explanations
+```
+
+Measured locally on the CPU, `qwen2.5:3b` explaining and judging: the case with no evidence refused; of the other 7, 4
+explanations passed the output check and 3 were withheld for citing nothing; 5 of 24 paragraphs and list items carry a
+citation; 14 of 15 reasons mentioned; 28 of 31 claims supported; a median of 21.0 s an explanation. The judge is the
+same small model, so its verdicts sit claim by claim in the results file to be checked. An earlier run also explained 4
+and withheld 3, but not the same 3.
 
 | Surface | Address |
 |---|---|

@@ -1,0 +1,10 @@
+[
+  {"id": "velocity-and-distance", "reasons": ["9 transactions in the last hour", "525km from the customer's usual location", "model probability 0.995 against a threshold of 0.478"]},
+  {"id": "young-account-new-device", "reasons": ["account is only 34 days old", "first time this device has been seen", "model probability 0.871 against a threshold of 0.478"]},
+  {"id": "high-value", "reasons": ["amount is 4.8 standard deviations above normal", "model probability 0.702 against a threshold of 0.478"]},
+  {"id": "near-miss-velocity", "reasons": ["4 transactions in the last hour", "model probability 0.422 against a threshold of 0.478"]},
+  {"id": "far-away-new-device", "reasons": ["1096km from the customer's usual location", "first time this device has been seen", "model probability 0.934 against a threshold of 0.478"]},
+  {"id": "every-signal", "reasons": ["11 transactions in the last hour", "1480km from the customer's usual location", "account is only 12 days old", "amount is 6.1 standard deviations above normal", "first time this device has been seen", "model probability 0.999 against a threshold of 0.478"]},
+  {"id": "partly-uncovered", "reasons": ["6 transactions in the last hour", "merchant category is online gambling", "model probability 0.655 against a threshold of 0.478"]},
+  {"id": "no-evidence", "reasons": ["nothing unusual in the signals", "model probability 0.412 against a threshold of 0.478"], "expect": "refusal"}
+]

@@ -16,11 +16,15 @@ class Unavailable(Exception):
     """Ollama is not running, or the model has not been pulled."""
 
 
-def chat(messages: list[dict], model: str = MODEL, tools: list[dict] | None = None, timeout: float = 300) -> dict:
-    """One chat turn, not streamed, at temperature 0 with a fixed seed - as repeatable as the runtime allows."""
+def chat(messages: list[dict], model: str = MODEL, tools: list[dict] | None = None, format: dict | None = None,
+         timeout: float = 300) -> dict:
+    """One chat turn, not streamed, at temperature 0 with a fixed seed - as repeatable as the runtime allows.
+    `format` is a JSON schema the answer must follow, for callers that parse it."""
     body = {"model": model, "messages": messages, "stream": False, "options": {"temperature": 0, "seed": 7}}
     if tools:
         body["tools"] = tools
+    if format:
+        body["format"] = format
     request = urllib.request.Request(f"{OLLAMA}/api/chat", data=json.dumps(body).encode(),
                                      headers={"content-type": "application/json"})
     try:
