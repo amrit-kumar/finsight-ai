@@ -5,7 +5,7 @@ tool-calling agent that produces an explanation a fraud analyst can act on.
 
 Not a chatbot.
 
-> **Status: 19 of 22 features working** (AI-01 … AI-19). Model trained and served — see
+> **Status: 20 of 22 features working** (AI-01 … AI-19, AI-22). Model trained and served — see
 > [Model results](#model-results), including what the numbers do **not** mean.
 
 ---
@@ -131,7 +131,7 @@ never something that runs up a bill by accident.
 | AI-19 | Cost / latency telemetry — tokens, model latency, request cost | ✅ done | **scoring time and counts from the API and the scorer, read back through Prometheus, its median within 1.3 ms of the scorer's exact one; tokens, time and cost for every language-model call, agreeing with the per-call figures** |
 | AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
 | AI-21 | AgentCore deployment — agent runtime, identity, observability (optional) | ⏳ planned | |
-| AI-22 | Model / version comparison — prompts, models, evaluations | 🚧 in progress | **models half: 3 models on the same 12,500 rows, equal on quality, 0.94–40.8 ms per row; the prompts half needs a local LLM** |
+| AI-22 | Model / version comparison — prompts, models, evaluations | ✅ done | **models: 3 on the same 12,500 rows, equal on quality, 0.94–40.8 ms per row; prompts: 2 on the same 8 explanation cases, the challenger ahead on every score but faithfulness and still not adopted, because its lines cite without explaining** |
 
 Legend: ⏳ planned · 🚧 in progress · ✅ done
 
@@ -527,6 +527,23 @@ each with its threshold at its own best F1 (`python -m services.ml.compare`, rep
 Measured locally. With 96 frauds in the test rows, the quality differences come to one or two transactions - noise - so
 the real finding is latency: the forest spends 40.8 ms on one row, most of what the stream spends per event. The deployed
 model stays as it is, and each threshold is picked on the test rows, which flatters every model alike.
+
+**Prompts compared on the same cases (AI-22).** AI-17's 8 explanation cases, explained by `qwen2.5:3b` with each prompt
+and scored the same way, one judge for both (`python -m services.knowledge.compare_prompts`, report in
+`evaluation/prompt-comparison.json`):
+
+| Prompt | Passed the output check | Pieces cited | Reasons mentioned | Claims supported (judged) | Median per explanation |
+|---|---|---|---|---|---|
+| Cited prose (the default) | 4 of 7 | 5 of 24 | 14 of 15 | 32 of 36 | 20.6 s |
+| Reason by reason | 5 of 7 | 14 of 22 | 15 of 15 | 20 of 23 | 15.8 s |
+
+Measured locally on the CPU; both refused the case with no evidence. Reason by reason is ahead on every score but
+faithfulness, and the default stays anyway. Read line by line, none of its five passing drafts says what the evidence
+says: each line is the reason and a citation, often followed by the evidence's heading, and some cite a policy beside the
+model's probability, which no policy explains. Asked for an id on every line, it invented two for the case with a reason
+no policy covers, and the output check withheld that draft. With 7 explanations, and outcomes that change between runs of
+the same prompt, one extra pass is not a finding either. The scores count citations and mentions; what separates these
+prompts is what a line explains, and none of them measures that yet.
 
 ```bash
 python services/ml/generate_data.py --rows 50000 --out data/transactions.csv

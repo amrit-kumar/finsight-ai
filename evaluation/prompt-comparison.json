@@ -1,0 +1,713 @@
+{
+  "judge": "qwen2.5:3b",
+  "runs": [
+    {
+      "model": "qwen2.5:3b",
+      "prompt": "cited-prose",
+      "summary": {
+        "model": "qwen2.5:3b",
+        "judge": "qwen2.5:3b",
+        "cases": 8,
+        "refused_as_expected": 1,
+        "refused_unexpectedly": 0,
+        "explained": 4,
+        "withheld_by_output_check": 3,
+        "pieces": 24,
+        "pieces_cited": 5,
+        "reasons": 15,
+        "reasons_mentioned": 14,
+        "claims": 36,
+        "claims_supported": 32,
+        "median_seconds_per_explanation": 20.6,
+        "tokens": 3848
+      },
+      "cases": [
+        {
+          "id": "velocity-and-distance",
+          "expected": "explanation",
+          "outcome": "withheld",
+          "check": {
+            "allowed": false,
+            "problems": [
+              "cites no evidence"
+            ]
+          },
+          "pieces": 4,
+          "pieces_cited": 0,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "There were 9 transactions in the last hour, which is above the threshold of 4 transactions in an hour.",
+              "supported": true
+            },
+            {
+              "claim": "The transaction was 525km from the customer's usual location, which is more than the threshold of 200km.",
+              "supported": true
+            }
+          ],
+          "claims_supported": 2,
+          "draft": "Based on the evidence provided, the transaction was flagged due to two main reasons:\n\n1. **Velocity Breach**: There were 9 transactions in the last hour, which is above the threshold of 4 transactions in an hour. This is considered a velocity breach, indicating unusual activity that could be indicative of fraud, such as card testing or account takeover.\n\n2. **Geo-Anomaly**: The transaction was 525km from the customer's usual location, which is more than the threshold of 200km. This suggests that the transaction might be from a different location, which could be a sign of fraud, such as someone using stolen card details to make purchases outside the usual location.\n\nGiven these two reasons, I recommend **escalate** to further investigate the transaction. The combination of a high number of transactions in a short period and unusual geographical activity is a strong indicator of potential fraud. Further review, including checking the transaction history and possibly requesting documents from the customer, would be necessary to confirm the legitimacy of the transaction.",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 407,
+            "completion_tokens": 210,
+            "seconds": 20.66838439
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 493,
+            "completion_tokens": 86,
+            "seconds": 8.837282636
+          }
+        },
+        {
+          "id": "young-account-new-device",
+          "expected": "explanation",
+          "outcome": "withheld",
+          "check": {
+            "allowed": false,
+            "problems": [
+              "cites no evidence"
+            ]
+          },
+          "pieces": 4,
+          "pieces_cited": 0,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "The account is only 34 days old",
+              "supported": true
+            },
+            {
+              "claim": "This is the first time the device has been seen",
+              "supported": true
+            },
+            {
+              "claim": "The account is younger than 60 days",
+              "supported": true
+            },
+            {
+              "claim": "The device is a new device",
+              "supported": true
+            },
+            {
+              "claim": "The account is a young account",
+              "supported": true
+            },
+            {
+              "claim": "The transaction is a large first transaction",
+              "supported": false
+            },
+            {
+              "claim": "The account's contact details changed in the last 24 hours",
+              "supported": false
+            }
+          ],
+          "claims_supported": 5,
+          "draft": "Based on the provided evidence and policy guidelines, the transaction was flagged due to the account being only 34 days old and this being the first time the device has been seen. The model probability against a threshold of 0.478 also supports this flagging. \n\nGiven the evidence, the appropriate recommendation is to **request documents confirming identity** before releasing a large first transaction from a new device on a young account. \n\nThe account is only 34 days old, which aligns with the policy that accounts younger than 60 days raise the risk score. Additionally, this is the first time the device has been seen, which further increases the risk score. \n\nThe policy states that a first-time device raises the risk score, and the two together (account age and new device) call for step-up verification. Therefore, the recommendation is to request documents to confirm the identity of the account holder before proceeding with the transaction.",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 320,
+            "completion_tokens": 190,
+            "seconds": 18.515016389
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 408,
+            "completion_tokens": 167,
+            "seconds": 17.388156694
+          }
+        },
+        {
+          "id": "high-value",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 1,
+          "pieces_cited": 1,
+          "reasons": 1,
+          "reasons_mentioned": 1,
+          "claims": [
+            {
+              "claim": "The amount is 4.8 standard deviations above the customer's normal spending.",
+              "supported": true
+            },
+            {
+              "claim": "The transaction was flagged because the amount is 4.8 standard deviations above the customer's normal spending.",
+              "supported": true
+            },
+            {
+              "claim": "The transaction was flagged because it is more than four standard deviations above the customer's own spending.",
+              "supported": true
+            },
+            {
+              "claim": "According to the policy [policy-high-value], an amount more than four standard deviations above the customer's own spending raises the risk score and results in the transaction being held.",
+              "supported": true
+            }
+          ],
+          "claims_supported": 4,
+          "draft": "Based on the provided evidence and the policy guidelines, the transaction was flagged because the amount is 4.8 standard deviations above the customer's normal spending, which is more than four standard deviations. According to the policy [policy-high-value], an amount more than four standard deviations above the customer's own spending raises the risk score and results in the transaction being held. Therefore, the recommendation is to **hold** the transaction.",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 206,
+            "completion_tokens": 86,
+            "seconds": 13.300006683
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 211,
+            "completion_tokens": 168,
+            "seconds": 16.679225201
+          }
+        },
+        {
+          "id": "near-miss-velocity",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 3,
+          "pieces_cited": 1,
+          "reasons": 1,
+          "reasons_mentioned": 1,
+          "claims": [
+            {
+              "claim": "The transaction was flagged due to the high velocity of transactions in a short period.",
+              "supported": true
+            },
+            {
+              "claim": "Four or more transactions in an hour is unusual for a retail customer and raises the risk score.",
+              "supported": true
+            },
+            {
+              "claim": "In this case, there were four transactions in the last hour, which is close to the threshold that would trigger a velocity breach.",
+              "supported": true
+            },
+            {
+              "claim": "Given that the model probability against the threshold is 0.422, which is below the threshold of 0.478, the transaction was flagged.",
+              "supported": true
+            },
+            {
+              "claim": "The evidence suggests that this high velocity of transactions could be indicative of fraudulent activities such as card testing or account takeover.",
+              "supported": true
+            }
+          ],
+          "claims_supported": 5,
+          "draft": "Based on the evidence provided, the transaction was flagged due to the high velocity of transactions in a short period. [policy-velocity] indicates that four or more transactions in an hour is unusual for a retail customer and raises the risk score. In this case, there were four transactions in the last hour, which is close to the threshold that would trigger a velocity breach. \n\nGiven that the model probability against the threshold is 0.422, which is below the threshold of 0.478, the transaction was flagged. The evidence suggests that this high velocity of transactions could be indicative of fraudulent activities such as card testing or account takeover, where a fraudster might try to empty an account or test a stolen card with small amounts.\n\nTherefore, I recommend **escalate** to further investigate the transaction.",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 277,
+            "completion_tokens": 166,
+            "seconds": 20.636647617
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 346,
+            "completion_tokens": 192,
+            "seconds": 19.188879769
+          }
+        },
+        {
+          "id": "far-away-new-device",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 4,
+          "pieces_cited": 2,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "The transaction was made from a location 1096km away from the customer's usual location.",
+              "supported": true
+            },
+            {
+              "claim": "The transaction was made within hours of a purchase at home.",
+              "supported": false
+            },
+            {
+              "claim": "The device is a first-time device for this account.",
+              "supported": true
+            },
+            {
+              "claim": "The account is less than 60 days old.",
+              "supported": true
+            }
+          ],
+          "claims_supported": 3,
+          "draft": "Based on the evidence provided, the transaction was flagged due to the following reasons:\n\n1. **Location Anomaly**: The transaction was made from a location 1096km away from the customer's usual location. According to the [policy-geo-anomaly] policy, a card used hundreds of kilometres from where the customer normally shops, especially within hours of a purchase at home, suggests the card details are being used by someone else. Given that the distance is 1096km, which is far from the customer's usual location, this raises the risk score significantly.\n\n2. **New Device**: The device is a first-time device for this account. According to the [policy-new-device-and-young-account] policy, a first-time device raises the risk score. Additionally, the account is young (less than 60 days old), which further increases the risk score.\n\nGiven these two reasons, the recommendation is to **escalate** the transaction for further review and verification. The combination of the unusual location and the new device/new account status requires additional scrutiny to ensure the transaction is legitimate.",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 374,
+            "completion_tokens": 225,
+            "seconds": 22.466086907
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 480,
+            "completion_tokens": 116,
+            "seconds": 11.902324976
+          }
+        },
+        {
+          "id": "every-signal",
+          "expected": "explanation",
+          "outcome": "withheld",
+          "check": {
+            "allowed": false,
+            "problems": [
+              "cites no evidence"
+            ]
+          },
+          "pieces": 5,
+          "pieces_cited": 0,
+          "reasons": 5,
+          "reasons_mentioned": 4,
+          "claims": [
+            {
+              "claim": "There were 11 transactions in the last hour, which is above the threshold of four transactions in an hour.",
+              "supported": true
+            },
+            {
+              "claim": "The transaction is 1480km from the customer's usual location.",
+              "supported": true
+            },
+            {
+              "claim": "The account is only 12 days old.",
+              "supported": true
+            },
+            {
+              "claim": "The account is the first time this device has been seen.",
+              "supported": true
+            },
+            {
+              "claim": "The amount is more than two standard deviations above the customer's own spending.",
+              "supported": false
+            },
+            {
+              "claim": "The account is younger than 60 days.",
+              "supported": true
+            },
+            {
+              "claim": "The device is new.",
+              "supported": true
+            },
+            {
+              "claim": "The account is a young account.",
+              "supported": true
+            }
+          ],
+          "claims_supported": 7,
+          "draft": "Based on the evidence provided, the transaction was flagged due to several risk factors. Here is a summary of the reasons:\n\n1. **Velocity Breach**: There were 11 transactions in the last hour, which is above the threshold of four transactions in an hour. This is a velocity breach, indicating unusual activity that raises the risk score.\n\n2. **Location Anomaly**: The transaction is 1480km from the customer's usual location. This is more than 200 km from the customer's usual location, which raises the risk score.\n\n3. **New Device and Young Account**: The account is only 12 days old, and this is the first time this device has been seen. These factors together call for step-up verification.\n\nGiven these reasons, the appropriate recommendation is to **escalate** the transaction. The account is new and young, and the device is new, which are risk factors. Additionally, the high number of transactions in a short period is also a red flag. Requesting documents to confirm the identity of the customer is a prudent step in this situation.",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 700,
+            "completion_tokens": 224,
+            "seconds": 23.69095737
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 751,
+            "completion_tokens": 244,
+            "seconds": 25.832837811
+          }
+        },
+        {
+          "id": "partly-uncovered",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 3,
+          "pieces_cited": 1,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "The transaction was flagged due to the high number of transactions in a short period of time",
+              "supported": true
+            },
+            {
+              "claim": "The merchant category is online gambling, which is a high-risk sector for fraud",
+              "supported": true
+            },
+            {
+              "claim": "The model probability of 0.655 against a threshold of 0.478 also supports the flagging",
+              "supported": true
+            },
+            {
+              "claim": "The evidence from [policy-velocity] indicates that four or more transactions in an hour is unusual for a retail customer and raises the risk score",
+              "supported": true
+            },
+            {
+              "claim": "Eight or more in an hour is considered a velocity breach, which is exactly what we have here with six transactions in the last hour",
+              "supported": true
+            },
+            {
+              "claim": "This aligns with the definition of a burst, which is measured as the number of transactions on one card in the last hour",
+              "supported": true
+            }
+          ],
+          "claims_supported": 6,
+          "draft": "Based on the evidence provided, the transaction was flagged due to the high number of transactions in a short period of time, which is a concern for fraud. Specifically, the merchant category is online gambling, which is a high-risk sector for fraud. The model probability of 0.655 against a threshold of 0.478 also supports the flagging. \n\nThe evidence from [policy-velocity] indicates that four or more transactions in an hour is unusual for a retail customer and raises the risk score. Eight or more in an hour is considered a velocity breach, which is exactly what we have here with six transactions in the last hour. This aligns with the definition of a burst, which is measured as the number of transactions on one card in the last hour.\n\nGiven these factors, I recommend **escalate** the transaction to a human analyst for further review.",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 284,
+            "completion_tokens": 179,
+            "seconds": 17.924286819
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 366,
+            "completion_tokens": 229,
+            "seconds": 27.065269728
+          }
+        },
+        {
+          "id": "no-evidence",
+          "expected": "refusal",
+          "outcome": "refused"
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5:3b",
+      "prompt": "reason-by-reason",
+      "summary": {
+        "model": "qwen2.5:3b",
+        "judge": "qwen2.5:3b",
+        "cases": 8,
+        "refused_as_expected": 1,
+        "refused_unexpectedly": 0,
+        "explained": 5,
+        "withheld_by_output_check": 2,
+        "pieces": 22,
+        "pieces_cited": 14,
+        "reasons": 15,
+        "reasons_mentioned": 15,
+        "claims": 23,
+        "claims_supported": 20,
+        "median_seconds_per_explanation": 15.8,
+        "tokens": 3544
+      },
+      "cases": [
+        {
+          "id": "velocity-and-distance",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 3,
+          "pieces_cited": 2,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "9 transactions in the last hour",
+              "supported": true
+            },
+            {
+              "claim": "525km from the customer's usual location",
+              "supported": true
+            },
+            {
+              "claim": "model probability 0.995 against a threshold of 0.478",
+              "supported": false
+            }
+          ],
+          "claims_supported": 2,
+          "draft": "- 9 transactions in the last hour: [policy-velocity] Velocity: many transactions in a short time / What it catches\n- 525km from the customer's usual location: [policy-geo-anomaly] Location: far from where the customer usually is / What it catches\n- model probability 0.995 against a threshold of 0.478: no policy covers this\n\nRecommendation: escalate",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 463,
+            "completion_tokens": 91,
+            "seconds": 22.022959931
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 375,
+            "completion_tokens": 85,
+            "seconds": 12.972139481
+          }
+        },
+        {
+          "id": "young-account-new-device",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 3,
+          "pieces_cited": 3,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "account is only 34 days old",
+              "supported": true
+            },
+            {
+              "claim": "first time this device has been seen",
+              "supported": true
+            },
+            {
+              "claim": "model probability 0.871 against a threshold of 0.478",
+              "supported": true
+            }
+          ],
+          "claims_supported": 3,
+          "draft": "- account is only 34 days old: [policy-new-device-and-young-account] New devices and young accounts / What to do\n- first time this device has been seen: [policy-new-device-and-young-account] New devices and young accounts / What to do\n- model probability 0.871 against a threshold of 0.478: [policy-new-device-and-young-account] New devices and young accounts / Thresholds\n\nRecommendation: hold",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 376,
+            "completion_tokens": 100,
+            "seconds": 15.831718899
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 319,
+            "completion_tokens": 97,
+            "seconds": 13.583142702
+          }
+        },
+        {
+          "id": "high-value",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 2,
+          "pieces_cited": 2,
+          "reasons": 1,
+          "reasons_mentioned": 1,
+          "claims": [
+            {
+              "claim": "amount is 4.8 standard deviations above normal [policy-high-value]",
+              "supported": true
+            },
+            {
+              "claim": "model probability 0.702 against a threshold of 0.478 [policy-high-value]",
+              "supported": true
+            }
+          ],
+          "claims_supported": 2,
+          "draft": "- amount is 4.8 standard deviations above normal [policy-high-value]\n- model probability 0.702 against a threshold of 0.478 [policy-high-value]\n\nRecommendation: hold",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 262,
+            "completion_tokens": 45,
+            "seconds": 6.862374607
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 171,
+            "completion_tokens": 82,
+            "seconds": 10.09170993
+          }
+        },
+        {
+          "id": "near-miss-velocity",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 2,
+          "pieces_cited": 2,
+          "reasons": 1,
+          "reasons_mentioned": 1,
+          "claims": [
+            {
+              "claim": "4 transactions in the last hour: no policy covers this",
+              "supported": false
+            },
+            {
+              "claim": "[policy-velocity] Velocity: many transactions in a short time / What it catches",
+              "supported": true
+            },
+            {
+              "claim": "[policy-velocity] Velocity: many transactions in a short time / Thresholds",
+              "supported": true
+            }
+          ],
+          "claims_supported": 2,
+          "draft": "- 4 transactions in the last hour: no policy covers this [policy-velocity] Velocity: many transactions in a short time / What it catches\n- model probability 0.422 against a threshold of 0.478: [policy-velocity] Velocity: many transactions in a short time / Thresholds\n\nRecommendation: escalate",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 333,
+            "completion_tokens": 73,
+            "seconds": 12.319976223
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 254,
+            "completion_tokens": 106,
+            "seconds": 13.689807239
+          }
+        },
+        {
+          "id": "far-away-new-device",
+          "expected": "explanation",
+          "outcome": "explained",
+          "check": {
+            "allowed": true,
+            "problems": []
+          },
+          "pieces": 3,
+          "pieces_cited": 2,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "1096km from the customer's usual location: [policy-geo-anomaly]",
+              "supported": true
+            },
+            {
+              "claim": "first time this device has been seen: [policy-new-device-and-young-account]",
+              "supported": true
+            },
+            {
+              "claim": "model probability 0.934 against a threshold of 0.478: no policy covers this",
+              "supported": false
+            }
+          ],
+          "claims_supported": 2,
+          "draft": "- 1096km from the customer's usual location: [policy-geo-anomaly]\n- first time this device has been seen: [policy-new-device-and-young-account]\n- model probability 0.934 against a threshold of 0.478: no policy covers this\n\nRecommendation: hold",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 430,
+            "completion_tokens": 69,
+            "seconds": 14.306853455
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 325,
+            "completion_tokens": 121,
+            "seconds": 15.142715787
+          }
+        },
+        {
+          "id": "every-signal",
+          "expected": "explanation",
+          "outcome": "withheld",
+          "check": {
+            "allowed": false,
+            "problems": [
+              "cites no evidence"
+            ]
+          },
+          "pieces": 6,
+          "pieces_cited": 0,
+          "reasons": 5,
+          "reasons_mentioned": 5,
+          "claims": [
+            {
+              "claim": "Velocity: 11 transactions in the last hour raises the risk score.",
+              "supported": true
+            },
+            {
+              "claim": "1480km from the customer's usual location raises the risk score.",
+              "supported": true
+            },
+            {
+              "claim": "Account is only 12 days old raises the risk score.",
+              "supported": true
+            },
+            {
+              "claim": "Amount is 6.1 standard deviations above normal raises the risk score.",
+              "supported": true
+            },
+            {
+              "claim": "First time this device has been seen raises the risk score.",
+              "supported": true
+            },
+            {
+              "claim": "Model probability 0.999 against a threshold of 0.478 raises the risk score.",
+              "supported": true
+            }
+          ],
+          "claims_supported": 6,
+          "draft": "- Velocity: 11 transactions in the last hour raises the risk score.\n- 1480km from the customer's usual location raises the risk score.\n- Account is only 12 days old raises the risk score.\n- Amount is 6.1 standard deviations above normal raises the risk score.\n- First time this device has been seen raises the risk score.\n- Model probability 0.999 against a threshold of 0.478 raises the risk score.\n\nRecommendation: hold",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 756,
+            "completion_tokens": 106,
+            "seconds": 29.17630159
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 634,
+            "completion_tokens": 206,
+            "seconds": 25.322366303
+          }
+        },
+        {
+          "id": "partly-uncovered",
+          "expected": "explanation",
+          "outcome": "withheld",
+          "check": {
+            "allowed": false,
+            "problems": [
+              "cites sources that were not retrieved: model-probability, policy-gambling"
+            ]
+          },
+          "pieces": 3,
+          "pieces_cited": 3,
+          "reasons": 2,
+          "reasons_mentioned": 2,
+          "claims": [
+            {
+              "claim": "6 transactions in the last hour: [policy-velocity] Velocity: many transactions in a short time",
+              "supported": true
+            },
+            {
+              "claim": "merchant category is online gambling: [policy-gambling] Merchant Category: online gambling",
+              "supported": true
+            },
+            {
+              "claim": "model probability 0.655 against a threshold of 0.478: [model-probability] Model Probability: 0.655 against threshold of 0.478",
+              "supported": true
+            }
+          ],
+          "claims_supported": 3,
+          "draft": "- 6 transactions in the last hour: [policy-velocity] Velocity: many transactions in a short time / What it catches\n- merchant category is online gambling: [policy-gambling] Merchant Category: online gambling / What it catches\n- model probability 0.655 against a threshold of 0.478: [model-probability] Model Probability: 0.655 against threshold of 0.478\n\nRecommendation: hold",
+          "usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 340,
+            "completion_tokens": 100,
+            "seconds": 19.53689477
+          },
+          "judge_usage": {
+            "model": "qwen2.5:3b",
+            "prompt_tokens": 288,
+            "completion_tokens": 131,
+            "seconds": 17.161679683
+          }
+        },
+        {
+          "id": "no-evidence",
+          "expected": "refusal",
+          "outcome": "refused"
+        }
+      ]
+    }
+  ]
+}

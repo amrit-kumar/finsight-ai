@@ -91,10 +91,10 @@ def judge(result: dict, reasons: list[str], model: str) -> dict:
         return {"claims": [], "unreadable": reply["content"][:300], "usage": reply["usage"]}
 
 
-def evaluate(cases: list[dict], model: str, judge_model: str) -> dict:
+def evaluate(cases: list[dict], model: str, judge_model: str, template: str = rag.PROMPT) -> dict:
     rows = []
     for item in cases:
-        result = rag.explain(item["reasons"], model=model)
+        result = rag.explain(item["reasons"], model=model, template=template)
         row = {"id": item["id"], "expected": item.get("expect", "explanation")}
         if result["refusal"]:
             rows.append({**row, "outcome": "refused"})
