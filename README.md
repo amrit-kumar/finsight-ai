@@ -1,579 +1,306 @@
 # FinSight AI
 
-Intelligent financial risk and investigation platform — ML risk scoring, RAG-grounded evidence and a
-tool-calling agent that produces an explanation a fraud analyst can act on.
+Fraud investigation tooling that runs offline. A scikit-learn model scores a synthetic transaction stream from Kafka,
+suspicious transactions become cases in PostgreSQL, and each case can be explained: the relevant policy and runbook
+passages are retrieved from Qdrant, a local language model (qwen2.5:3b on Ollama) writes an explanation from that
+evidence with citations, and a LangGraph agent can look up more before writing a report. Guardrails check what goes
+into and out of the model, a person makes the decision, and the model, the retrieval, the explanations and the prompts
+are all evaluated, with the results kept in the repository.
 
-Not a chatbot.
+All data is synthetic. No real transactions or customers are involved.
 
-> **Status: 20 of 22 features working** (AI-01 … AI-19, AI-22). Model trained and served — see
-> [Model results](#model-results), including what the numbers do **not** mean.
+## Why
 
----
+A fraud score on its own ("risk 87") doesn't tell an analyst why a transaction looks wrong, which policy applies or what
+to do next. This project attaches the evidence and a draft explanation to each case, checks that explanation before
+anyone reads it, and leaves the decision with a person.
 
-## Problem
-
-A fraud model outputs `risk = 0.87`. That number, alone, tells an analyst nothing they can act on:
-
-- **Why** is this transaction suspicious? Which signals drove the score?
-- **What policy applies** to this merchant category, amount band and jurisdiction?
-- **What historical behaviour** of this customer is relevant — is this normal for them?
-- **What similar cases** were investigated before, and how were they resolved?
-- **What should happen next** — release, hold, escalate, request documents?
-
-Analysts answer these by hand today, opening five systems per case. The gap is not model accuracy; it
-is that the evidence needed to justify a decision is scattered and unlinked.
-
-## Purpose
-
-Combine a classical ML risk score with retrieved evidence and an agent that can look things up:
-
-```
-ML risk score + transaction history + RAG knowledge
-    + fraud policies + GenAI agent + human review
-        → explainable investigation workflow
-```
-
-Every generated explanation is **grounded in retrieved evidence** and evaluated for faithfulness. A
-human approves, rejects or escalates, and that decision feeds back into evaluation. The agent never
-decides alone.
-
-## Skills demonstrated
-
-Classical ML (feature engineering, training, honest evaluation) · FastAPI model serving · streaming
-scoring over Kafka · embeddings and vector search · RAG pipelines · LangGraph agents · tool calling ·
-MCP · AI guardrails (prompt injection, PII) · GenAI evaluation · human-in-the-loop workflows · cost
-and latency telemetry · optional Amazon Bedrock and AgentCore.
-
----
-
-## Architecture
+## How it works
 
 ```mermaid
-flowchart TB
-    Stream[Transaction stream<br/>Kafka] --> Feat[Feature pipeline<br/>velocity · geo deviation · amount · device]
-    Feat --> Model[Fraud model<br/>scikit-learn / XGBoost]
-    Model --> Score[Risk score]
-    Score --> Cases{Above threshold?}
-    Cases -->|yes| Case[Investigation case created]
-
-    subgraph evidence["Evidence layer"]
-        Tx[(Transactions)]
-        Pol[(Fraud policies)]
-        Hist[(Customer history)]
-        Prior[(Prior cases)]
-    end
-
-    Case --> RAG[RAG retrieval<br/>Qdrant vector search]
-    evidence --> RAG
-    RAG --> Agent[LangGraph agent<br/>tool calling]
-    Agent -->|tools| Tools[transaction lookup · customer lookup · risk lookup · policy search]
-    Tools --> evidence
-    Agent --> Guard[Guardrails<br/>injection · PII · unsafe output]
-    Guard --> Expl[Analyst explanation<br/>+ recommended action]
-    Expl --> Human[Human review<br/>approve / reject / escalate]
-    Human --> Eval[(Feedback + evaluation store)]
-
-    Agent -.-> LLM{{LLMProvider}}
-    LLM --> Ollama[OllamaProvider — DEFAULT]
-    LLM -.optional.-> Bedrock[BedrockProvider]
+flowchart LR
+    producer[Synthetic producer] --> tx[[transactions]]
+    tx --> scorer[Scorer]
+    scorer --> scored[[transactions.scored]]
+    scorer --> rejected[[transactions.rejected]]
+    scored --> opener[Case opener]
+    opener --> pg[(PostgreSQL)]
+    api[FastAPI] --> pg
+    api --> qdrant[(Qdrant)]
+    api --> ollama[Ollama, qwen2.5:3b]
+    api --> agent[LangGraph agent]
+    agent --> tools[Lookup tools]
+    mcp[MCP server] --> tools
+    analyst[Analyst] --> api
+    prom[Prometheus] -.-> api
+    prom -.-> scorer
 ```
 
-**The provider boundary is the point.** `LLM_PROVIDER=ollama` must be enough to run the complete demo
-offline. Bedrock and AgentCore are optional evidence of cloud capability, never a prerequisite — and
-never something that runs up a bill by accident.
-
----
-
-## Technology & rationale
-
-| Technology | Why it is here |
-|---|---|
-| Python 3.12 | The correct language for the ML and agent work; the deliberate exception to the portfolio's Java baseline |
-| FastAPI + Pydantic | Typed request/response contracts and generated OpenAPI for the inference and agent endpoints |
-| scikit-learn (XGBoost optional) | Well-understood baselines; the point is honest evaluation, not exotic models |
-| pandas | Feature engineering over synthetic transaction history |
-| Kafka 4.2 | The transaction stream the scorer consumes (AI-06), fed by a synthetic producer; FinCore reaches the model over `/score` |
-| PostgreSQL | Cases, decisions, feedback, evaluation runs |
-| Qdrant 1.19 | Vector search for policies and prior cases — replaces Pinecone, Apache-2.0, runs locally |
-| Ollama | Local LLM inference — replaces Bedrock for the default path, MIT-licensed |
-| LangGraph | Explicit agent graph with inspectable state, rather than an opaque loop |
-| MCP Python SDK | Exposes the investigation tools over MCP so other clients can call them |
-| Amazon Bedrock | **Optional** provider — consumption-priced, never required |
-| Amazon AgentCore | **Optional** agent runtime experiment — never required |
-
-**Cost guard:** Bedrock and AgentCore are consumption-priced. No code path reaches them unless
-`LLM_PROVIDER=bedrock` is set explicitly. There is no default that spends money.
-
----
-
-## Feature matrix
-
-| ID | Feature | Status | Evidence |
-|---|---|---|---|
-| AI-01 | Synthetic dataset | ✅ done | 50,000 rows, 0.77% fraud |
-| AI-02 | Feature engineering | ✅ done | velocity, geo, z-score, device |
-| AI-03 | Fraud ML baseline | ✅ done | RandomForest, class-weight balanced |
-| AI-04 | Model evaluation | ✅ done | **PR-AUC 0.979, recall 0.938** |
-| AI-05 | Model serving | ✅ done | FastAPI `/score` on :8000 |
-| AI-06 | Streaming scoring — consume transactions, score in flight | ✅ done | **2,000 of 2,000 scored across a hard-killed scorer: none lost, 1 replayed; 2 malformed events rejected** |
-| AI-07 | Investigation cases — auto-create above threshold | ✅ done | **every decline and near miss (13 of 2,000) opened exactly one case; a full replay opened none twice; served by `/cases`** |
-| AI-08 | Knowledge ingestion — policies, runbooks, documents | ✅ done | **8 synthetic documents chunked by section with citation ids; a phone number redacted and an injected message quarantined on the way in; ingesting again gives identical chunks** |
-| AI-09 | Embeddings + vector search — semantic retrieval | ✅ done | **25 chunks in Qdrant, embedded on this machine; the right source first for 11 of 12 test queries and in the top three for all 12, at a median of 18.9 ms a search** |
-| AI-10 | RAG pipeline — retrieve evidence before generation | ✅ done | **explanations written by a local model from retrieved evidence only: of 7 real cases, 5 explained and 2 withheld by the output check; no evidence refused before the model is called; the passing explanations still make unsupported claims, which AI-17 measures** |
-| AI-11 | Explain transaction | ✅ done | plain-language reasons |
-| AI-12 | Investigation agent — searches transactions, history, policies | ✅ done | **a LangGraph agent on two real cases: the transaction, the customer and the policies for every reason gathered first, then a what-if score the model asked for on the real features; one report passed the output check, one was withheld even after a rewrite** |
-| AI-13 | Tool calling — transaction / customer / risk lookup | ✅ done | **transaction, customer and risk lookups over every scored transaction, called with real and unknown ids; a what-if moved a 100 to a 19** |
-| AI-14 | MCP integration — expose investigation tools | ✅ done | **an MCP client launched the server over stdio, listed its 3 tools and called each; a call missing its argument came back as a tool error** |
-| AI-15 | Human review — approve / reject / escalate | ✅ done | **every decision recorded with who and why; moves off the allowed paths refused (409); two reviewers at once: one succeeds, one is refused** |
-| AI-16 | Guardrails — prompt injection, PII, unsafe output | ✅ done | **rule-based, checked against planted inputs: injected documents refused, personal data redacted (Luhn and IBAN checked), unsafe or ungrounded output stopped; grounded text passes** |
-| AI-17 | GenAI evaluation — faithfulness, relevancy, groundedness | ✅ done | **retrieval: the right document first for 26 of 30 fixed questions, evidence for none of 4 off-topic; explanations of 8 fixed cases: 1 refused as expected, 4 passed the output check and 3 were withheld for citing nothing, 14 of 15 reasons mentioned, 28 of 31 claims supported by a judge that is the same 3B model** |
-| AI-18 | Feedback loop — analyst decisions captured for evaluation | ✅ done | **closed cases exported as labelled rows beside the model's score; a decline the analyst approved counts as a false alarm; open and escalated cases left out** |
-| AI-19 | Cost / latency telemetry — tokens, model latency, request cost | ✅ done | **scoring time and counts from the API and the scorer, read back through Prometheus, its median within 1.3 ms of the scorer's exact one; tokens, time and cost for every language-model call, agreeing with the per-call figures** |
-| AI-20 | AWS deployment — Bedrock, S3, OpenSearch, IAM, CloudWatch (optional) | ⏳ planned | |
-| AI-21 | AgentCore deployment — agent runtime, identity, observability (optional) | ⏳ planned | |
-| AI-22 | Model / version comparison — prompts, models, evaluations | ✅ done | **models: 3 on the same 12,500 rows, equal on quality, 0.94–40.8 ms per row; prompts: 2 on the same 8 explanation cases, the challenger ahead on every score but faithfulness and still not adopted, because its lines cite without explaining** |
-
-Legend: ⏳ planned · 🚧 in progress · ✅ done
-
----
-
-## Build plan
-
-### M1 — Data & model (AI-01 … AI-05)
-
-Synthetic transaction generator producing labelled fraud with realistic class imbalance — **synthetic
-only, never real customer data**. Feature pipeline computing velocity (count and value over rolling
-windows), location deviation from the customer's usual geography, amount deviation from their own
-history, and device risk. A baseline classifier, evaluated with precision/recall/ROC-AUC/PR-AUC and a
-confusion matrix — **numbers reported exactly as measured**, PR-AUC given priority because the classes
-are imbalanced and accuracy would be misleading. FastAPI `/score` endpoint serving the persisted model.
-*Verify*: generate the dataset, train, print the real metrics, POST a transaction and read the score.
-
-### M2 — Streaming & cases (AI-06 … AI-07)
-
-Kafka consumer scoring transactions as they arrive, published by a synthetic producer (FinCore reaches the model over
-`/score`). Cases opened
-automatically above a configurable threshold, with the score and contributing features attached so the
-analyst sees why the case exists.
-
-### M3 — Knowledge & RAG (AI-08 … AI-11)
-
-Ingest fraud policies and runbooks, chunk and embed them into Qdrant. Retrieval returns evidence with
-citations. The explanation endpoint generates a natural-language account of the score **from retrieved
-evidence only** — if retrieval returns nothing relevant, it says so rather than inventing a rationale.
-
-### M4 — Agent (AI-12 … AI-15)
-
-LangGraph agent with explicit state and tool calls: transaction lookup, customer lookup, risk lookup,
-policy search. Tools exposed over MCP so other clients can drive the same investigation. Human review
-step — approve, reject or escalate — recorded with the analyst's reasoning.
-
-### M5 — Safety & evaluation (AI-16 … AI-19)
-
-Prompt-injection defences on every retrieved document (retrieved content is data, never instructions),
-PII redaction before generation, unsafe-output filtering. Evaluation harness scoring faithfulness,
-relevancy and groundedness on a fixed question set. Analyst feedback captured as evaluation labels.
-Token, latency and cost telemetry per request.
-
-### M6 — Optional cloud (AI-20 … AI-22)
-
-Bedrock provider behind the existing `LLMProvider` interface, AgentCore runtime experiment, and a
-comparison harness that runs the same evaluation set across prompts and models. All three gated behind
-explicit configuration; the local path never touches them.
-
----
-
-## Repository layout
-
-```
-finsight-ai/
-├── services/
-│   ├── ml/            feature pipeline, training, evaluation
-│   ├── api/           FastAPI inference + case API
-│   ├── stream/        Kafka scorer and synthetic transaction producer
-│   ├── cases/         opens investigation cases from the scored stream
-│   ├── knowledge/     chunks, embeds and searches the policies and runbooks
-│   └── agent/         LangGraph agent, tools, MCP server
-├── ui/                Angular 22 analyst investigation console
-├── data/              synthetic datasets (generated, gitignored)
-├── knowledge/         fraud policies, runbooks and forwarded documents (synthetic)
-├── notebooks/         exploration
-├── evaluation/        eval sets, results, comparison reports
-├── compose.yaml       local infrastructure: Kafka, Postgres, Prometheus and Qdrant
-├── infra/
-│   ├── postgres/      the cases schema, run on the database's first start
-│   └── prometheus/    scrape configuration for the API and the scorer
-├── postman/           collection + local environment
-├── docs/
-│   ├── adr/  diagrams/
-│   └── screenshots/   api · ui · architecture · ml · ai · security
-├── scripts/
-└── .github/workflows/
-```
-
-## Local setup
-
-**Prerequisites** — Python 3.12 and Docker Desktop. The local model (Ollama) runs in Docker as well; the analyst console
-(Node) is not built.
-
-From the repository root, in a virtual environment (`.venv\Scripts\activate` on Windows, `source .venv/bin/activate`
-elsewhere):
-
-```bash
-python -m venv .venv
-```
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-The data, the model and the scoring API (AI-01 … AI-05):
-
-```bash
-python services/ml/generate_data.py
-```
-
-```bash
-python services/ml/train.py
-```
-
-```bash
-python -m uvicorn services.api.main:app --port 8000
-```
-
-Streaming scoring (AI-06): Kafka from `compose.yaml`, then the scorer in one terminal and the producer in another.
-
-```bash
-docker compose up -d kafka
-```
-
-```bash
-python -m services.stream.scorer
-```
-
-```bash
-python -m services.stream.producer --count 2000
-```
-
-Outcomes go to `transactions.scored`, and anything that cannot be scored to `transactions.rejected` with the reason.
-Delivery is at least once. Measured locally at a median of 41.8 ms of scoring time per event (p95 57.4 ms), with the scorer running alone. After a hard
-kill, a replacement scorer got its partition back 40 seconds later - once the group gave up on the dead member - and
-carried on from the last committed offset.
-
-Cases (AI-07): Postgres from the same compose file - with a synthetic, local-only password, see `.env.example` - and the
-case opener beside the scorer.
-
-```bash
-docker compose up -d postgres
-```
-
-```bash
-python -m services.cases.opener
-```
-
-Every decline opens a case, and so does any approval scoring 40 or more (`--threshold`): a band below where the model
-declines, so near misses reach a person too. Opening is idempotent by transaction id, so the scorer's replays never open a
-second case. `GET /cases` lists the open cases, highest score first; `GET /cases/{id}` returns one.
-
-Telemetry (AI-19): Prometheus from the same compose file scrapes the API's `/metrics` and the scorer, which serves its
-metrics when started with `--metrics-port 9102`.
-
-```bash
-docker compose up -d prometheus
-```
-
-```bash
-python -m services.stream.scorer --metrics-port 9102
-```
-
-`finsight_scoring_seconds` is the time to score one transaction and `finsight_scored_total` counts decisions, from
-whichever process did the scoring. Measured locally with the API and the scorer scoring at the same time: a median of
-106 ms a transaction, with Prometheus's histogram median within 1.3 ms of the scorer's exact figure.
-
-For the language model, by model: `finsight_llm_tokens_total` (prompt and completion), `finsight_llm_seconds` and
-`finsight_llm_cost_total`, with `finsight_explanations_total` counting explanations by outcome. Cost stays 0 for a local
-model unless `FINSIGHT_LLM_PRICE_PER_1K_TOKENS` sets a hosted model's rate. Measured locally over 9 explanation calls on
-the CPU: 4,226 prompt and 1,998 completion tokens, a mean of 29.7 s a call.
-
-Review (AI-15): a person decides each case - approve (legitimate), reject (fraud confirmed) or escalate - and says why.
-
-```bash
-curl -X POST localhost:8000/cases/1/review -H "content-type: application/json" -d "{\"action\": \"ESCALATE\", \"reviewer\": \"analyst@example.local\", \"reason\": \"New device on an old account.\"}"
-```
-
-Approve and reject are allowed from OPEN or ESCALATED, escalate only from OPEN; anything else is refused with a 409. Every
-decision is kept in `case_reviews`, and `GET /cases/{id}/reviews` returns a case's history. There is no sign-in yet, so
-`reviewer` records a name rather than proving one.
-
-Feedback (AI-18): closed cases exported as labelled evaluation data - the model's score and decision beside the analyst's
-verdict, who gave it and why.
-
-```bash
-python -m services.cases.export_feedback
-```
-
-A rejected case is labelled fraud (1) and an approved one a false alarm (0); open and escalated cases have no verdict yet
-and are left out. The file goes to `data/feedback.csv`, outside version control.
-
-Investigation tools (AI-13): every scored transaction is kept, with its customer - one of 150 synthetic ones by default
-(`--customers` on the producer) - so an investigation has something to look up. The tools are plain functions in
-`services/agent/tools.py`:
-
-```bash
-python -c "from services.agent import tools; print(tools.customer_lookup('cust-0037', recent=3))"
-```
-
-`transaction_lookup` returns a transaction with its features, outcome and case; `customer_lookup` a customer's history;
-`risk_lookup` the deployed model's view of any features, for asking what would change an outcome. A lookup that finds
-nothing answers `"found": false`.
-
-Over MCP (AI-14): the same tools for any MCP client - an agent, an IDE, the MCP Inspector. The client launches the server as
-a subprocess and talks to it over stdio:
-
-```bash
-python -m services.agent.mcp_server
-```
-
-Guardrails (AI-16): rule-based checks in `services/agent/guardrails.py` for text passing to and from a language model.
-`redact` takes out emails, card numbers, IBANs and international phone numbers; `screen_document` refuses a retrieved
-document that reads as instructions to the model; `check_output` stops an explanation that leaks personal data or a
-credential, recommends anything beyond release, hold, escalate or request documents, or cites evidence it was not given.
-
-```bash
-python -c "from services.agent.guardrails import redact; print(redact('Paid from DE89 3704 0044 0532 0130 00, contact +44 20 7946 0958'))"
-```
-
-Knowledge (AI-08): the policies and runbooks an investigation cites, in `knowledge/`, split into chunks by section. Each
-chunk keeps its citation id (`policy-velocity`), title and section; personal data is redacted on the way in, and a chunk
-that reads as instructions to a model is quarantined instead of kept.
-
-```bash
-python -m services.knowledge.ingest
-```
-
-Chunks go to `data/knowledge-chunks.jsonl`, and anything held back to `data/knowledge-quarantine.jsonl` with the rules it
-matched.
-
-Vector search (AI-09): Qdrant from the same compose file, and the chunks embedded on this machine by
-`BAAI/bge-small-en-v1.5` through fastembed - a quantised ONNX model of about 64 MB, downloaded to fastembed's cache on
-first use.
-
-```bash
-docker compose up -d qdrant
-```
-
-```bash
-python -m services.knowledge.index
-```
-
-```bash
-python -m services.knowledge.index --search "6 transactions in the last hour" --kind policy
-```
-
-Building again from the same chunks changes nothing, and a chunk no longer among them leaves the index. `--kind` keeps a
-search to policies, runbooks or forwarded messages. Measured locally on 12 queries - seven reworded questions and the
-scoring API's five kinds of reason: the right source first for 11 and in the top three for all 12, at a median of 18.9 ms
-a search, embedding the query included.
-
-Evidence before generation (AI-10): for a case, the policy and runbook passages its reasons rest on - above a similarity
-floor of 0.6, two a reason at most - and the prompt a model will be given, with the evidence screened again for
-instructions and personal data redacted. A reason no passage speaks to is listed as unexplained, and a case with no
-evidence at all gets a refusal instead of a prompt. Only this endpoint needs Qdrant.
-
-```bash
-curl 127.0.0.1:8000/cases/1/evidence
-```
-
-Measured locally on 7 cases, with the embedding model loaded: a median of 102 ms for a case's evidence.
-
-The explanation itself comes from a local model (ADR-0003): Ollama from the same compose file, and `qwen2.5:3b` (1.9 GB,
-pulled once into a named volume that `docker compose down` keeps).
-
-```bash
-docker compose up -d ollama
-```
-
-```bash
-docker compose exec ollama ollama pull qwen2.5:3b
-```
-
-```bash
-curl -X POST 127.0.0.1:8000/cases/1/explanation
-```
-
-The model writes from the retrieved evidence alone. Its draft passes AI-16's output check before it is returned, or is
-withheld with the problems found, and a case with no evidence is refused without calling the model. Measured locally on
-the CPU - Docker could not reach this machine's GPU - on 7 real cases: 5 explained and 2 withheld (both citing nothing,
-one also recommending an action outside the four), a median of 30.8 s an explanation. Two repeat calls for one case gave
-the same text as each other, though not the first call's. The explanations that pass still make claims the evidence does not support - one calls 6 transactions
-"above the threshold of 8" - and that is what AI-17's evaluation measures.
-
-The investigation agent (AI-12): a LangGraph state machine for one case. The pipeline gathers the case file - the
-transaction, the customer's history and the policies for each reason - and the model asks for anything more, one tool at
-a time, then writes a cited report with one recommendation. The report passes the output check or is withheld, after one
-chance to fix what the check found; the analyst still decides, with `POST /cases/{id}/review`.
-
-```bash
-python -m services.agent.investigate 1
-```
-
-```bash
-curl -X POST 127.0.0.1:8000/cases/1/investigation
-```
-
-Every tool call comes back with who asked for it, the pipeline or the model. A first version that let the model drive
-every tool guessed a customer id and a set of features instead of reading them, which is why the pipeline gathers them.
-Measured locally on the CPU on two real cases: 181.7 s and 189.4 s in the model; one report passed the output check, and
-the other still cited nothing after its rewrite.
-
-Retrieval evaluation (AI-17): a fixed set of 34 questions - 30 the knowledge answers, each with the document that answers
-it, and 4 it does not - run against the index, with the results written to `evaluation/retrieval-results.json`.
-
-```bash
-python -m services.knowledge.evaluate
-```
-
-Measured locally: the right document first for 26 of 30 questions and in the top three for 29, mean reciprocal rank
-0.919. Every answerable question got evidence above the floor and no unanswerable one did; 46 of the 58 passages kept
-came from a right document.
-
-The explanations themselves are scored on 8 fixed cases in `evaluation/explanation-cases.json`, with the results in
-`evaluation/explanation-results.json`: citations counted per paragraph or list item, coverage by rule - does the
-explanation mention each reason - and faithfulness by a model judging each claim against the reasons and the evidence.
-
-```bash
-python -m services.knowledge.evaluate_explanations
-```
-
-Measured locally on the CPU, `qwen2.5:3b` explaining and judging: the case with no evidence refused; of the other 7, 4
-explanations passed the output check and 3 were withheld for citing nothing; 5 of 24 paragraphs and list items carry a
-citation; 14 of 15 reasons mentioned; 28 of 31 claims supported; a median of 21.0 s an explanation. The judge is the
-same small model, so its verdicts sit claim by claim in the results file to be checked. An earlier run also explained 4
-and withheld 3, but not the same 3.
-
-| Surface | Address |
-|---|---|
-| Scoring API | http://localhost:8000 |
-| OpenAPI | http://localhost:8000/docs |
-| Kafka, for clients on the host | localhost:59092 |
-| Postgres, this machine only | 127.0.0.1:5435 |
-| Case queue | http://localhost:8000/cases |
-| Prometheus | http://localhost:9095 |
-| Qdrant, this machine only | http://127.0.0.1:6333 |
-| Ollama, this machine only | http://127.0.0.1:11434 |
-
-## Demo credentials
-
-**Synthetic only.**
-
-```
-analyst@example.local
-reviewer@example.local
-```
-
-All transaction and customer data is generated. No real financial data enters this repository, ever.
-
-## API documentation & Postman
-
-FastAPI generates OpenAPI at `/docs`. A Postman collection is planned, organised by capability:
-
-```
-FinSight AI
-├── 00 - Health          ├── 03 - Cases         ├── 06 - Review
-├── 01 - Scoring         ├── 04 - Knowledge     └── 99 - End-to-End Demo
-├── 02 - Explanation     ├── 05 - Agent
-```
-
-## Verification approach
-
-**Automated tests are deferred** — see `docs/adr/ADR-0002-testing-deferred.md`. Verification is
-running it: generate data, train, read the printed metrics, POST a transaction, watch a case open,
-read the grounded explanation with its citations.
-
-**Two things are never fabricated**: model metrics and evaluation results. Every number in this README
-is copied from an actual run, or it is not written down.
-
-## Model results
-
-Measured on 12,500 held-out rows, stratified split, threshold chosen from the precision-recall curve:
+1. `services/ml/generate_data.py` writes 50,000 synthetic transactions with 0.77% fraud. `train.py` trains a random
+   forest with balanced class weights on seven features (amount, transactions in the last hour, distance from the
+   customer's usual location, the amount's z-score against their own history, account age, hour of day, new device)
+   and picks the decision threshold from the precision-recall curve.
+2. `POST /score` returns a score from 0 to 100, APPROVE or DECLINE, and reasons in plain language. Its request and
+   response match the fraud-screening port of FinCore, another project in this portfolio, so FinCore can call this
+   model with `--fincore.fraud.url=http://localhost:8000/score`.
+3. The scorer consumes the `transactions` topic, publishes each outcome to `transactions.scored`, and sends anything it
+   can't score to `transactions.rejected` with the reason. Delivery is at least once.
+4. The case opener opens a case for every decline, and for approvals scoring 40 or more so near misses reach a person
+   as well. Opening is idempotent by transaction id, so replays never open a second case.
+5. `services/knowledge/ingest.py` splits 8 synthetic documents (4 fraud policies, 3 runbooks and 1 forwarded customer
+   message) into 25 chunks by section, each with a citation id. Personal data is redacted on the way in, and a chunk
+   that reads like instructions to a model is quarantined. The customer message contains one such planted instruction.
+6. `index.py` embeds the chunks with BAAI/bge-small-en-v1.5 through fastembed (a quantised ONNX model of about 64 MB,
+   run on the CPU) and stores them in Qdrant. `GET /cases/{id}/evidence` returns up to two passages per reason above a
+   similarity floor of 0.6, lists the reasons no passage covers, and refuses a case with no evidence at all.
+7. `POST /cases/{id}/explanation` has the local model explain the case from that evidence alone. The draft goes through
+   an output check and is either returned or withheld with the problems listed.
+8. `POST /cases/{id}/investigation` runs the agent, a LangGraph graph with four nodes: gather, think, act and report.
+   The pipeline gathers the transaction, the customer's history and the policies for each reason; the model can then
+   ask for more, one tool call at a time; and the report goes through the output check, with one chance to fix what
+   the check found.
+9. The lookup tools (`transaction_lookup`, `customer_lookup`, `risk_lookup` and `policy_search`) are plain functions in
+   `services/agent/tools.py`, also served over MCP on stdio for any MCP client.
+10. An analyst approves (legitimate), rejects (fraud confirmed) or escalates each case with a reason. Moves outside the
+    allowed transitions get 409, and when two reviewers act at once, one succeeds and the other is refused.
+11. `export_feedback.py` turns closed cases into labelled rows beside the model's score: a rejected case counts as fraud
+    and an approved one as a false alarm, while open and escalated cases are left out.
+12. Prometheus scrapes the API and the scorer for scoring time and decisions, and for the tokens, time and cost of every
+    model call. Cost stays zero for a local model unless a price per 1,000 tokens is configured.
+
+## Guardrails
+
+Rule-based, in `services/agent/guardrails.py`:
+
+- `redact` removes emails, card numbers (Luhn-checked), IBANs (checksum-checked) and international phone numbers
+- `screen_document` refuses retrieved text that reads as instructions to the model
+- `check_output` stops an explanation that leaks personal data or a credential, recommends anything other than release,
+  hold, escalate or request documents, or cites a source it wasn't given
+
+They were tested against planted inputs. Two gaps turned up and were fixed: a line break could hide a match, and the
+action check missed inflected verbs such as "closing the account" until a tampered prompt produced one.
+
+## Results
+
+Measured on one Windows laptop (Intel i7-9750H, 16 GB). The language model ran on the CPU inside Docker, which couldn't
+reach the GPU, so model timings are slow. Result files are in [`evaluation/`](evaluation/).
+
+### Model, on 12,500 held-out rows
 
 | Metric | Value |
 |---|---|
-| **PR-AUC** | **0.9794** — read this one |
+| PR-AUC | 0.9794 |
 | ROC-AUC | 0.9996 |
-| Precision / Recall | 0.978 / 0.938 |
-| Caught | **90 of 96 frauds**, 2 false alarms out of 12,404 legitimate |
+| Precision / recall | 0.978 / 0.938 |
+| Frauds caught | 90 of 96, with 2 false alarms among 12,404 legitimate transactions |
 
-Top features: `geo_distance_km` 0.30, `velocity_1h` 0.28, `account_age_days` 0.20.
+The most important features were `geo_distance_km` (0.30), `velocity_1h` (0.28) and `account_age_days` (0.20).
 
-> **What these numbers do not mean.** They say the *synthetic generator* separates its classes
-> cleanly — not that fraud detection is easy. Real fraud data is far messier, adversarial, and shifts
-> under you; PR-AUC near 0.98 on production data would be extraordinary and would more likely mean a
-> leak. The pipeline, the evaluation discipline and the serving contract are the real output here.
-> The score is a property of the dataset.
+These numbers describe the synthetic generator, which separates fraud from normal traffic far more cleanly than real
+data does. On real transactions, a PR-AUC this high would more likely mean a leak than a great model. Accuracy isn't
+used as the headline: with 0.77% fraud, predicting "never fraud" is already 99.2% accurate.
 
-**Accuracy is deliberately not the headline.** At a 0.7% fraud rate, predicting "never fraud" scores
-99.3% and catches nothing.
-
-**Compared on the same rows (AI-22).** Two challengers, trained on the same training rows and judged on the same 12,500,
-each with its threshold at its own best F1 (`python -m services.ml.compare`, report in `evaluation/model-comparison.json`):
+### Models compared on the same rows
 
 | Model | PR-AUC | ROC-AUC | Precision | Recall | Fit | One row |
 |---|---|---|---|---|---|---|
 | Random forest (deployed) | 0.9794 | 0.9996 | 0.978 | 0.938 | 0.92 s | 40.8 ms |
-| Gradient boosting (histogram) | 0.9718 | 0.9995 | 0.968 | 0.938 | 0.83 s | 5.1 ms |
+| Histogram gradient boosting | 0.9718 | 0.9995 | 0.968 | 0.938 | 0.83 s | 5.1 ms |
 | Logistic regression | 0.9784 | 0.9994 | 0.989 | 0.948 | 0.26 s | 0.94 ms |
 
-Measured locally. With 96 frauds in the test rows, the quality differences come to one or two transactions - noise - so
-the real finding is latency: the forest spends 40.8 ms on one row, most of what the stream spends per event. The deployed
-model stays as it is, and each threshold is picked on the test rows, which flatters every model alike.
+With 96 frauds in the test rows, the quality differences come down to one or two transactions, which is noise. Latency
+is the real difference: the forest spends 40.8 ms on one row, most of what the stream spends per event. Each model's
+threshold was picked on the test rows, which flatters all three equally.
 
-**Prompts compared on the same cases (AI-22).** AI-17's 8 explanation cases, explained by `qwen2.5:3b` with each prompt
-and scored the same way, one judge for both (`python -m services.knowledge.compare_prompts`, report in
-`evaluation/prompt-comparison.json`):
+### Streaming and cases
 
-| Prompt | Passed the output check | Pieces cited | Reasons mentioned | Claims supported (judged) | Median per explanation |
+- 2,000 of 2,000 transactions were scored across a scorer that was hard-killed mid-run: none lost, one scored twice,
+  and 2 malformed events rejected. The replacement scorer got the partition back 40 s later and carried on from the last
+  committed offset.
+- Scoring took a median of 41.8 ms per event (p95 57.4 ms) with the scorer running alone.
+- 13 of the 2,000 transactions opened a case, one each, and replaying the whole stream opened none twice.
+
+### Retrieval
+
+- 12 test queries: the right source first for 11 and in the top three for all 12, at a median of 18.9 ms per search,
+  embedding the query included.
+- A fixed set of 34 questions, 30 that the documents answer and 4 that they don't: the right document first for 26 of
+  30 and in the top three for 29, mean reciprocal rank 0.919. Every answerable question got evidence above the floor and
+  none of the unanswerable ones did; 46 of the 58 passages returned came from a right document.
+
+### Explanations
+
+- 7 real cases: 5 explained and 2 withheld by the output check (both cited nothing, and one also recommended an action
+  outside the allowed four). Median 30.8 s per explanation. The explanations that passed still made unsupported claims;
+  one called 6 transactions "above the threshold of 8".
+- 8 fixed evaluation cases: the one with no evidence was refused as expected. Of the other 7, 4 passed the output check
+  and 3 were withheld for citing nothing. 5 of 24 paragraphs and list items carried a citation, 14 of 15 reasons were
+  mentioned, and 28 of 31 claims were judged supported. The judge is the same 3B model, so every verdict is saved claim
+  by claim in `evaluation/explanation-results.json` for checking by hand.
+- The agent on two real cases: 181.7 s and 189.4 s of model time. One report passed the output check; the other still
+  cited nothing after its rewrite.
+- Over 9 explanation calls: 4,226 prompt tokens and 1,998 completion tokens, 29.7 s per call on average.
+
+### Prompts compared on the same cases
+
+| Prompt | Passed the output check | Pieces cited | Reasons mentioned | Claims supported (judged) | Median time |
 |---|---|---|---|---|---|
-| Cited prose (the default) | 4 of 7 | 5 of 24 | 14 of 15 | 32 of 36 | 20.6 s |
+| Cited prose (default) | 4 of 7 | 5 of 24 | 14 of 15 | 32 of 36 | 20.6 s |
 | Reason by reason | 5 of 7 | 14 of 22 | 15 of 15 | 20 of 23 | 15.8 s |
 
-Measured locally on the CPU; both refused the case with no evidence. Reason by reason is ahead on every score but
-faithfulness, and the default stays anyway. Read line by line, none of its five passing drafts says what the evidence
-says: each line is the reason and a citation, often followed by the evidence's heading, and some cite a policy beside the
-model's probability, which no policy explains. Asked for an id on every line, it invented two for the case with a reason
-no policy covers, and the output check withheld that draft. With 7 explanations, and outcomes that change between runs of
-the same prompt, one extra pass is not a finding either. The scores count citations and mentions; what separates these
-prompts is what a line explains, and none of them measures that yet.
+The reason-by-reason prompt scored higher on everything except faithfulness, and it was not adopted. Read line by line,
+its passing drafts mostly repeat a reason and a citation without saying what the evidence says, and once it invented two
+citation ids, which the output check caught. With 7 explanations per prompt and outcomes that change between runs, one
+extra pass isn't a finding either. The scores count citations and mentions; none of them yet measures whether a line
+actually explains anything.
+
+## Tech stack
+
+| Area | Used |
+|---|---|
+| Machine learning | Python 3.12, scikit-learn 1.6, pandas, NumPy, joblib |
+| API | FastAPI, Pydantic, Uvicorn |
+| Streaming | Kafka 4.2 with confluent-kafka |
+| Storage | PostgreSQL 18 with psycopg 3 |
+| Retrieval | Qdrant 1.19, fastembed with BAAI/bge-small-en-v1.5 |
+| Language model | Ollama 0.34 running qwen2.5:3b |
+| Agent | LangGraph, MCP Python SDK |
+| Telemetry | prometheus-client, Prometheus 3.1 |
+
+## Running it
+
+Needs Python 3.12 and Docker.
 
 ```bash
-python services/ml/generate_data.py --rows 50000 --out data/transactions.csv
-python services/ml/train.py
-uvicorn services.api.main:app --port 8000
+python -m venv .venv
+source .venv/bin/activate          # .venv\Scripts\activate on Windows
+python -m pip install -r requirements.txt
 ```
 
-`/score` answers in exactly the shape FinCore's `FraudScreening` port expects, so
-`--fincore.fraud.url=http://localhost:8000/score` makes that project's circuit breaker protect
-something real. The two repositories meet at a contract rather than by coincidence.
+Data, model and the scoring API:
 
-## Screenshots
+```bash
+python services/ml/generate_data.py
+python services/ml/train.py
+python -m uvicorn services.api.main:app --port 8000
+```
 
-`docs/screenshots/` → `api/ ui/ architecture/ ml/ ai/ security/`. None exist yet.
+Infrastructure: Kafka, PostgreSQL, Prometheus, Qdrant and Ollama. PostgreSQL uses a synthetic local password (see
+`.env.example`), and every port except Kafka's is bound to 127.0.0.1. The model is pulled once into a named volume.
 
-## Architecture Decision Records
+```bash
+docker compose up -d
+docker compose exec ollama ollama pull qwen2.5:3b
+```
 
-| ADR | Decision | Status |
-|---|---|---|
-| [ADR-0001](docs/adr/ADR-0001-python-fastapi.md) | Python/FastAPI rather than Java for the ML and agent services | in effect since AI-01, written 2026-09-13 |
-| [ADR-0002](docs/adr/ADR-0002-testing-deferred.md) | Automated tests deferred; verification by running | decided 2026-09-09, written 2026-09-13 |
-| [ADR-0003](docs/adr/ADR-0003-ollama-default-llm.md) | Ollama as default LLM provider, Bedrock strictly optional | decided 2026-09-09, written 2026-09-14 with AI-10 |
+The stream and the case opener, each in its own terminal:
 
-## Conventions
+```bash
+python -m services.stream.scorer --metrics-port 9102
+python -m services.cases.opener
+python -m services.stream.producer --count 2000
+```
 
-- **Git** — one feature ID per commit, conventional format, **never `git push`**.
-- **Comments** — on feature definitions, model assumptions, agent state transitions, guardrail logic
-  and anything where the maths is not obvious from the code.
-- **Truthfulness** — never invent accuracy, faithfulness or latency numbers. Never claim "99% fraud
-  detection". Report what the run produced.
-- **Safety** — retrieved documents are data, never instructions. PII is redacted before generation.
+The knowledge base:
 
----
+```bash
+python -m services.knowledge.ingest
+python -m services.knowledge.index
+python -m services.knowledge.index --search "6 transactions in the last hour" --kind policy
+```
+
+One case, end to end:
+
+```bash
+curl 127.0.0.1:8000/cases
+curl 127.0.0.1:8000/cases/1/evidence
+curl -X POST 127.0.0.1:8000/cases/1/explanation
+curl -X POST 127.0.0.1:8000/cases/1/investigation
+curl -X POST 127.0.0.1:8000/cases/1/review -H "content-type: application/json" \
+  -d '{"action": "ESCALATE", "reviewer": "analyst@example.local", "reason": "New device on an old account."}'
+```
+
+Evaluations, the feedback export and the MCP server:
+
+```bash
+python -m services.ml.compare
+python -m services.knowledge.evaluate
+python -m services.knowledge.evaluate_explanations
+python -m services.knowledge.compare_prompts
+python -m services.cases.export_feedback
+python -m services.agent.mcp_server      # an MCP client launches this and talks to it over stdio
+```
+
+| What | Where |
+|---|---|
+| API and OpenAPI docs | http://127.0.0.1:8000/docs |
+| Kafka, from the host | localhost:59092 |
+| PostgreSQL | 127.0.0.1:5435 |
+| Prometheus | http://127.0.0.1:9095 |
+| Qdrant | http://127.0.0.1:6333 |
+| Ollama | http://127.0.0.1:11434 |
+
+`FINSIGHT_DB`, `FINSIGHT_QDRANT`, `FINSIGHT_OLLAMA`, `FINSIGHT_LLM_MODEL` and `FINSIGHT_LLM_PRICE_PER_1K_TOKENS` override
+the defaults.
+
+## Things that went wrong
+
+- The first agent let the model choose every tool call. It guessed a customer id and made up feature values instead of
+  reading them, so the pipeline now gathers the case file before the model gets a turn.
+- The agent listed each citable source once per passage instead of once per source.
+- The first explanation evaluation exposed two bugs in the evaluation harness itself. They were fixed before the results
+  above were produced.
+- Connections to PostgreSQL waited 130 s when addressed as `localhost`; the services use 127.0.0.1.
+
+## Not built
+
+- An analyst console. The API and its OpenAPI docs are the interface.
+- Sign-in. A review records the reviewer's name without proving it.
+- Cloud deployment. Amazon Bedrock and AgentCore were planned as optional extras and were not built; everything runs
+  locally and nothing calls a paid service.
+
+## Design decisions
+
+- [ADR-0001](docs/adr/ADR-0001-python-fastapi.md): Python and FastAPI for the ML and agent services, unlike the Java used
+  in the rest of the portfolio
+- [ADR-0002](docs/adr/ADR-0002-testing-deferred.md): automated tests deferred; verification by running
+- [ADR-0003](docs/adr/ADR-0003-ollama-default-llm.md): Ollama as the default language model, with hosted providers
+  strictly optional
+
+## Testing
+
+There are no unit tests yet (see ADR-0002). The evaluations run over fixed question and case sets, and their results are
+committed under `evaluation/`.
+
+## Project layout
+
+```
+finsight-ai/
+├── services/
+│   ├── ml/          data generator, training, model comparison
+│   ├── api/         FastAPI: scoring, cases, evidence, explanations, investigations, reviews
+│   ├── stream/      Kafka producer and scorer
+│   ├── cases/       case opener and feedback export
+│   ├── knowledge/   ingestion, indexing, retrieval, evaluations
+│   ├── llm/         Ollama client
+│   └── agent/       LangGraph agent, tools, MCP server, guardrails
+├── knowledge/       synthetic policies, runbooks and a forwarded message
+├── evaluation/      question and case sets, results, comparisons
+├── infra/           database schema, Prometheus config
+└── compose.yaml
+```
+
+## Skills
+
+- Machine learning with scikit-learn: synthetic data, feature engineering, imbalanced classification, evaluation with
+  PR-AUC, model comparison
+- Model serving with FastAPI, and streaming inference over Kafka with at-least-once delivery and idempotent consumers
+- Retrieval-augmented generation: chunking with citations, local embeddings, vector search in Qdrant, similarity floors,
+  refusing without evidence
+- Local language models with Ollama
+- Agents with LangGraph, tool calling and the Model Context Protocol
+- AI safety: prompt-injection screening, PII redaction, output validation
+- GenAI evaluation: retrieval metrics (top-k, MRR), citation coverage, LLM-as-judge faithfulness, prompt comparison
+- Human-in-the-loop review and feedback datasets
+- Telemetry for model calls with Prometheus: tokens, latency and cost
+- Python 3.12, PostgreSQL and Docker Compose
