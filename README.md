@@ -154,6 +154,85 @@ citation ids, which the output check caught. With 7 explanations per prompt and 
 extra pass isn't a finding either. The scores count citations and mentions; none of them yet measures whether a line
 actually explains anything.
 
+## A run, end to end
+
+Scoring, with the model loaded from disk. A transaction far from home, on a new device, on a young account:
+
+```
+POST /score  {"amount_minor":489000,"velocity_1h":7,"geo_distance_km":2310.5,
+              "amount_zscore":4.1,"account_age_days":12,"hour_of_day":3,"is_new_device":1}
+
+{"score":100,"decision":"DECLINE","reasons":[
+  "2310km from the customer's usual location",
+  "7 transactions in the last hour",
+  "account is only 12 days old",
+  "amount is 4.1 standard deviations above normal",
+  "first time this device has been seen",
+  "model probability 1.000 against a threshold of 0.478"]}
+```
+
+An ordinary one comes back `{"score":0,"decision":"APPROVE","reasons":["nothing unusual in the signals", ...]}`.
+
+The stream, with the producer, the scorer and the case opener each run in turn:
+
+```
+published 300 transactions, 3 of them fraudulent - which only data/stream-truth.csv knows
+scored 300, rejected 0; scoring time per event: median 96.7 ms, p95 118.6 ms
+recorded 300 transactions; opened 3 cases; 0 were already open;
+  297 approvals below the threshold of 40; 0 unreadable
+
+GET /cases
+  case 1  score 99  OPEN  1878km from the customer's usual location
+  case 2  score 93  OPEN  account is only 11 days old
+  case 3  score 51  OPEN  account is only 27 days old
+```
+
+Three cases from three planted frauds, and nothing else opened. The knowledge base goes into Qdrant and answers
+questions in the words an analyst would use rather than the words the policy uses:
+
+```
+python -m services.knowledge.index                 indexed 25 chunks into 'knowledge'
+python -m services.knowledge.index --search "6 transactions in the last hour" --kind policy
+  0.656  policy-velocity#thresholds-0        (Velocity: many transactions in a short time / Thresholds)
+  0.632  policy-velocity#what-it-catches-0   (Velocity: many transactions in a short time / What it catches)
+  0.625  policy-velocity#what-to-do-0        (Velocity: many transactions in a short time / What to do)
+```
+
+![The knowledge collection in Qdrant](docs/screenshots/qdrant-collection.png)
+
+`GET /cases/1/evidence` matches each reason to the passages that speak to it, before any model is involved:
+
+```
+explained:
+  1878km from the customer's usual location  -> policy-geo-anomaly#what-it-catches-0, #thresholds-0
+  6 transactions in the last hour            -> policy-velocity#thresholds-0, #what-it-catches-0
+  account is only 1 days old                 -> policy-new-device-and-young-account#what-to-do-0, #thresholds-0
+  first time this device has been seen       -> policy-new-device-and-young-account#thresholds-0, #what-it-is-not-0
+unexplained: []
+```
+
+Then `POST /cases/2/explanation` hands those passages to the local model. Two minutes later, on the CPU, it came back
+`"outcome": "explained"`, meaning the draft passed the output check:
+
+```
+Based on the evidence provided, the transaction was flagged due to the following reasons:
+
+1. Account is only 11 days old: This aligns with the policy [policy-new-device-and-young-account] which states
+   that a new account ... raises the risk score.
+2. Amount is 2.7 standard deviations above normal: This exceeds the threshold set by the policy
+   [policy-high-value] which states that an amount more than two standard deviations above the customer's own
+   spending raises the risk score.
+
+Given these two points, the recommendation is to request documents confirming identity.
+```
+
+Every claim points at a citation the retrieval step supplied, and the recommendation is one of the four the output
+check allows. A draft that cites nothing, leaks personal data, or recommends something else is withheld instead.
+
+![The API's generated documentation](docs/screenshots/api-docs.png)
+
+![Scoring counters in Prometheus](docs/screenshots/prometheus-scoring.png)
+
 ## Tech stack
 
 | Area | Used |
